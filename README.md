@@ -1,5 +1,10 @@
 # X.509 Provisioning Lab
 
+## v0.3.0 release candidate RC1 (WS-06)
+
+Runtime, both CLIs, OpenAPI and `/api/v1/health` now report 0.3.0. The 24 certificate fault profiles are opt-in (`X509LAB_ENABLE_FAULTS=1`); normal schema 2 and fault schema 1 are unchanged. See [release candidate guide](docs/V030_WS06_ja.md), [normal API](docs/V2_API.md), [fault API and CLI](docs/V030_WS04_ja.md), [normal quickstart](docs/V2_QUICKSTART_ja.md). The preceding WS-05 FIX02 passed G02 on all four GitHub runners. RC1 is not approved for final publication until independent assessment and the candidate CI matrix are reviewed. Archive bytes are deterministic for identical source bytes: checkout conversion disabled by `.gitattributes`, UTF-8 POSIX path ordering, fixed metadata, ZIP_STORED. Runtime fixture ZIPs are not covered by this source reproducibility promise. Use only in isolated test environments. The following milestones are historical.
+
+
 ## v0.3.0 development — WS-05 FIX02
 
 Native Windows Junction command output is captured as bytes, so localized output cannot fail Python UTF-8 decoding. See [FIX02 report](docs/V030_WS05_FIX02_ja.md). Runtime remains 0.2.2; G02 remains HOLD pending required matrix evidence.

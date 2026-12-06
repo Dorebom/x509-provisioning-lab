@@ -1,5 +1,10 @@
 # v0.2 REST API and CLI contract
 
+## v0.3.0 release candidate integration
+
+Normal endpoints retain `/api/v1`; version fields now report 0.3.0. Explicit empty CSR SAN extension is rejected (WS-00); absent extension can be supplied via valid API SAN. [Fault API/CLI contract](V030_WS04_ja.md) adds 12 operations, separate opt-in and scoped permissions. Normal issuance never accepts fault IDs or fault overrides.
+
+
 Base `/api/v1`, JSON request/response except ZIP endpoints. Authenticated operations require `Authorization: Bearer <token>`. Set IDs are globally unique `cset-` + 32 lowercase hex characters, not display names. Logical lab/subject/issuer IDs are 1–48 lowercase ASCII characters matching `[a-z0-9][a-z0-9_-]{0,47}`. The immutable `issuer_generation_id` is `<issuer-id>-g001`, etc. The API contract is generated from Pydantic models, available at `/openapi.json`.
 
 | Verb/path | Request | Authorization | Success |

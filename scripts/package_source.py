@@ -20,12 +20,12 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT_NAME = "x509-provisioning-lab"
-VERSION = "0.2.2"  # runtime/API version; update at WS-06
-TARGET_RELEASE = "0.3.0"
-WORK_PACKAGE = "WS05_FIX02"
-PACKAGE_STEM = f"{ROOT_NAME}_v{TARGET_RELEASE}_{WORK_PACKAGE}"
+VERSION = "0.3.0"
+TARGET_RELEASE = VERSION
+WORK_PACKAGE = "WS06_RC1"
+PACKAGE_STEM = f"{ROOT_NAME}_v{VERSION}_RC1"
 TOP_LEVEL = {
-    ".gitignore", "README.md", "README_ja.md", "LICENSE", "SECURITY.md",
+    ".gitignore", ".gitattributes", "README.md", "README_ja.md", "LICENSE", "SECURITY.md",
     "CONTRIBUTING.md", "GITHUB_SETUP.md", "RELEASE_NOTES.md",
     "pyproject.toml", "requirements.txt", "run_tests.py", "run_x509lab.py",
     "run_server.py", "run_x509lab_v2.py", "run_tests_v2.py",
@@ -48,7 +48,7 @@ def digest(data: bytes) -> str:
 
 def collect() -> list[tuple[str, bytes]]:
     entries = []
-    for f in sorted(BASE.rglob("*")):
+    for f in BASE.rglob("*"):
         rel = f.relative_to(BASE)
         if any(part in SKIP_PARTS for part in rel.parts):
             continue
@@ -85,7 +85,8 @@ def collect() -> list[tuple[str, bytes]]:
         raise ValueError(f"REQUIRED_SOURCE_MISSING: {sorted(required - existing)}")
     if not any(n.startswith("src/x509_provisioning_lab/") for n, _ in entries):
         raise ValueError("PACKAGE_SOURCE_MISSING")
-    return entries
+    # Path ordering on Windows is case-insensitive; compare POSIX UTF-8 names, not Path objects.
+    return sorted(entries, key=lambda entry: entry[0].encode("utf-8"))
 
 
 def package(out_dir: Path) -> dict:
@@ -94,17 +95,20 @@ def package(out_dir: Path) -> dict:
         raise ValueError("OUTPUT_MUST_BE_OUTSIDE_SOURCE_TREE")
     out_dir.mkdir(parents=True, exist_ok=True)
     entries = collect()
-    manifest = "".join(f"{digest(data)}  {name}\n" for name, data in entries).encode()
+    manifest = "".join(f"{digest(data)}  {name}\n" for name, data in entries).encode('utf-8')
+    if len({name.casefold() for name, _ in entries}) != len(entries):
+        raise ValueError('CASE_COLLISION')
     entries.append(("MANIFEST.sha256", manifest))
+    entries.sort(key=lambda entry: entry[0].encode("utf-8"))
     output = out_dir / f"{PACKAGE_STEM}_SOURCE.zip"
     tmp = output.with_suffix(".zip.tmp")
     try:
-        with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_STORED) as archive:
             for name, data in entries:
-                info = zipfile.ZipInfo(f"{ROOT_NAME}/{name}", date_time=(2026, 12, 6, 0, 0, 2))
+                info = zipfile.ZipInfo(f"{ROOT_NAME}/{name}", date_time=(2026, 12, 6, 0, 0, 4))
                 info.create_system = 3
                 info.external_attr = (stat.S_IFREG | 0o644) << 16
-                archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+                archive.writestr(info, data, compress_type=zipfile.ZIP_STORED)
         os.replace(tmp, output)
     finally:
         tmp.unlink(missing_ok=True)
@@ -120,7 +124,8 @@ def package(out_dir: Path) -> dict:
         "runtime_artifacts_included": False,
         "private_keys_included": False,
         "usage": "TEST_ONLY",
-        "review_status": "INTERMEDIATE_WORK_PACKAGE",
+        "review_status": "RELEASE_CANDIDATE",
+        "archive_format": "canonical-stored-v1",
         "target_release": TARGET_RELEASE,
         "work_package": WORK_PACKAGE,
     }

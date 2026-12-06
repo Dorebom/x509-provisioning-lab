@@ -40,7 +40,7 @@ from x509_provisioning_lab import __version__
 from x509_provisioning_lab.v2.models import Issue,Renew,Verify
 from x509_provisioning_lab.v2.service import Service,Secrets
 from x509_provisioning_lab.v2.store import Store
-assert __version__=='0.2.2',__version__
+assert __version__=='0.3.0',__version__
 repo=Path(sys.argv[1]);s=Service(Store(repo),Secrets(b'upgrade-root-test-only',b'upgrade-ca-test-only',b'upgrade-leaf-test-only'))
 d=json.loads((repo.parent/'input.json').read_text());a=d['a'];b=d['b']
 assert s.issue('lab',Issue(subject_id='dut',issuer_id='ca-a',key_source='csr',csr_pem=d['csr']),idem='external')==a

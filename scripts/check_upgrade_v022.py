@@ -50,7 +50,7 @@ for m in (a,b,b2,e,d):assert s.verify(m['certificate_set_id'],Verify())['status'
 (repo.parent/'input.json').write_text(json.dumps({'good':good,'bad':bad,'external':external,'normalized':normalized,'a':a,'b':b,'b2':b2,'e':e,'d':d,'snapshot':snap()}),encoding='utf-8')
 '''
 NEW=COMMON+r'''
-assert __version__=='0.2.2',__version__
+assert __version__=='0.3.0',__version__
 data=json.loads((repo.parent/'input.json').read_text(encoding='utf-8'));a,b,b2,e,d=[data[k] for k in ('a','b','b2','e','d')]
 before=snap();assert before==data['snapshot'], 'Upgrade changed old records'
 s.store.check_integrity()
@@ -75,7 +75,7 @@ assert new['generation']==2 and s.verify(new['certificate_set_id'],Verify())['st
 assert s.get_set(a['certificate_set_id'])==a
 for path,h in before['files'].items():assert hashlib.sha256((repo/path).read_bytes()).hexdigest()==h
 assert snap()['schema']==2
-print(json.dumps({'status':'PASS','old_version':'0.2.1','new_version':'0.2.2','schema':2,'existing_objects':len(before['tables']['objects']),'old_valid_verify':2,'old_valid_historical_replay':2,'old_invalid_verify_rejected':3,'old_invalid_replay_rejected':3,'old_invalid_renew_rejected':1,'old_invalid_export_preserved':3,'old_files_unchanged':True,'old_database_unchanged_before_valid_renew':True,'valid_renew_generation':new['generation'],'schema_migration_required':False}))
+print(json.dumps({'status':'PASS','old_version':'0.2.1','new_version':__version__,'schema':2,'existing_objects':len(before['tables']['objects']),'old_valid_verify':2,'old_valid_historical_replay':2,'old_invalid_verify_rejected':3,'old_invalid_replay_rejected':3,'old_invalid_renew_rejected':1,'old_invalid_export_preserved':3,'old_files_unchanged':True,'old_database_unchanged_before_valid_renew':True,'valid_renew_generation':new['generation'],'schema_migration_required':False}))
 '''
 
 def run(root,code,repo):

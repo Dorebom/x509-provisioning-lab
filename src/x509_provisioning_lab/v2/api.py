@@ -9,6 +9,7 @@ from fastapi import FastAPI, Depends, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from . import VERSION
 from .errors import LabError, require
 from .models import (LabCreate, RootCreate, IssuerCreate, IssuerRenew, Issue,
                      Renew, Export, Verify, Revoke, IssuerRevoke)
@@ -55,7 +56,7 @@ class Access:
         raise LabError('UNAUTHORIZED','Valid bearer token required',401)
 
 def create_app(service:Service,access:Access,*,fault_mode=False,fault_limits=None):
-    app=FastAPI(title='X.509 Provisioning Lab — TEST ONLY',version='0.2.2',description='Disposable local PKI laboratory; not a production CA.')
+    app=FastAPI(title='X.509 Provisioning Lab — TEST ONLY',version=VERSION,description='Disposable local PKI laboratory; not a production CA.')
     bearer=HTTPBearer(auto_error=False)
     def auth(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
         return access.authenticate(credentials.credentials if credentials and credentials.scheme.lower()=='bearer' else None)
@@ -86,7 +87,7 @@ def create_app(service:Service,access:Access,*,fault_mode=False,fault_limits=Non
     from fastapi import APIRouter
     r=APIRouter(prefix='/api/v1')
     @r.get('/health')
-    def health():return {'status':'OK','test_only':True,'version':'0.2.2'}
+    def health():return {'status':'OK','test_only':True,'version':VERSION}
     @r.get('/ready')
     def ready():
         try:

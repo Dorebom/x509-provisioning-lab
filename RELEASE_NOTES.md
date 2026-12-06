@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.3.0 RC1 — WS-06 (2026-12-06)
+
+- Runtime version 0.3.0; retain generator version 0.3.0-ws03 for historical Run compatibility.
+- All 24 opt-in certificate fault profiles; 12 API operations and 11 local CLI commands; separate databases and audited private export.
+- Canonical source ZIP format `canonical-stored-v1`: exact committed bytes, POSIX UTF-8 ordering, fixed metadata, stored entries and four-job digest comparison.
+- WS-05 FIX02 G02 passed; RC1 is not a final approved release. [WS-06 guide](docs/V030_WS06_ja.md).
+
+
 ## v0.3.0 development milestone — WS-05 FIX02
 
 - Fix H12 native Windows `mklink /J` output decoding under Python UTF-8 mode; share a binary subprocess helper across Junction tests.

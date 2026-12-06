@@ -1,5 +1,10 @@
 # v0.2 design, security boundary and decisions
 
+## v0.3.0 extension
+
+Normal schema 2 and CA engine are preserved. See [fault isolation and transport design](V030_WS04_ja.md), [integration evidence](V030_WS05_ja.md), [release candidate design](V030_WS06_ja.md). Historical v0.2 notes below are retained.
+
+
 ## Scope and origin
 
 Device-development lab, not production CA. User requirements: common Root and distinct intermediate CAs for DUT and Peer, both certificate sets issued by API. Baseline: commit `9fa8661d6f0360adda41e5e3e61b2dd98233f07c`. See `BASELINE_VERIFICATION.json` for all 25 Git blob SHA comparisons. The source was retrieved/reconstructed through the GitHub connector because direct clone and the new user attachment were unavailable. Git history is not included; the baseline content is byte-identical before changes. No remote changes were made.

@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 from pydantic import ValidationError
+from . import VERSION
 from .errors import LabError, require
 from .store import Store, check_path, write_file
 from .service import Service, Secrets
@@ -28,8 +29,8 @@ def repository():
     return Store(artifacts/'v2-repository')
 
 def main(argv=None):
-    p=argparse.ArgumentParser(description='X.509 Provisioning Lab v0.2.2 — TEST ONLY')
-    p.add_argument('--version',action='version',version='0.2.2');sub=p.add_subparsers(dest='command',required=True)
+    p=argparse.ArgumentParser(description=f'X.509 Provisioning Lab v{VERSION} — TEST ONLY')
+    p.add_argument('--version',action='version',version=VERSION);sub=p.add_subparsers(dest='command',required=True)
     for name,(fn,model,args) in COMMANDS.items():
         s=sub.add_parser(name)
         for arg in args:s.add_argument('--'+arg,required=True)

@@ -93,7 +93,7 @@ with client() as c:
 (repo.parent/'inputs.json').write_text(json.dumps({'old_version':__version__,'good_body':good_body,'empty_bodies':empty_bodies,'normal_body':normal_body,'renew_body':renew_body,'good':good,'bad':bad,'bad_renew':bad_renew,'normal':normal,'snapshot':snapshot()}),encoding='utf-8')
 '''
 NEW = COMMON + r'''
-assert __version__=='0.2.2',__version__  # Runtime version changes at WS-06.
+assert __version__=='0.3.0',__version__  # Release candidate runtime version.
 d = json.loads((repo.parent/'inputs.json').read_text(encoding='utf-8'))
 before = snapshot()
 assert before == d['snapshot'], 'Opening the repository changed existing data'
