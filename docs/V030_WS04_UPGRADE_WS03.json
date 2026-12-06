@@ -1,0 +1,1 @@
+{"status": "PASS", "source": "WS-03 actual source", "target": "WS-04", "runs_replayed_and_inspected": 24, "public_bundles_verified": 48, "private_exports_verified_and_audited": 48, "normal_unchanged": true, "old_fault_rows_and_files_unchanged": true, "normal_schema": 2, "fault_schema": 1, "schema_migration_required": false}

@@ -1,0 +1,75 @@
+"""Release packaging invariants; no remote service or existing lab required."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'scripts'))
+import package_source as pkg
+import verify_archive as verifier
+import check_release_matrix as matrix
+class ReleaseTests(unittest.TestCase):
+    def test_canonical_order_and_zip_metadata(self):
+        with tempfile.TemporaryDirectory() as d:
+            result=pkg.package(Path(d));path=Path(d)/result['archive'];v=verifier.verify(path,canonical=True)
+            self.assertEqual(v['status'],'PASS')
+            with zipfile.ZipFile(path) as z:
+                self.assertEqual(z.namelist(),sorted(z.namelist(),key=lambda n:n.encode('utf-8')))
+                self.assertTrue(all(i.compress_type==zipfile.ZIP_STORED for i in z.infolist()))
+            bad=Path(d)/'reordered.zip'
+            with zipfile.ZipFile(path) as source,zipfile.ZipFile(bad,'w') as dest:
+                for i in reversed(source.infolist()):dest.writestr(i,source.read(i.filename))
+            self.assertEqual(verifier.verify(bad)['status'],'PASS')
+            with self.assertRaisesRegex(ValueError,'NONCANONICAL_ZIP_ORDER'):verifier.verify(bad,canonical=True)
+    def test_collect_order_independent_of_path_enumeration(self):
+        baseline=pkg.collect();original=Path.rglob
+        def reverse(self,*args,**kwargs):return iter(reversed(list(original(self,*args,**kwargs))))
+        with patch.object(Path,'rglob',reverse):self.assertEqual(pkg.collect(),baseline)
+    def test_git_checkout_crlf_config_preserves_release_bytes(self):
+        git=shutil.which('git');self.assertIsNotNone(git,'Git required for release byte verification')
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);src=base/'src';src.mkdir();entries=pkg.collect()
+            for name,body in entries:
+                p=src/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(body)
+            def run(*args,cwd=src):return subprocess.run([git,*args],cwd=cwd,check=True,capture_output=True,timeout=30)
+            run('init','-q');run('config','core.autocrlf','false');run('add','-f','--','.');run('-c','user.name=Release Test','-c','user.email=release@example.invalid','commit','-qm','fixture')
+            with patch.object(pkg,'BASE',src):first=pkg.package(base/'first')
+            for setting in ('true','input'):
+                dest=base/setting;run('clone','-q','--config','core.autocrlf='+setting,str(src),str(dest),cwd=base)
+                with patch.object(pkg,'BASE',dest):second=pkg.package(base/('out-'+setting))
+                self.assertEqual(second['archive_sha256'],first['archive_sha256']);self.assertEqual(second['manifest_sha256'],first['manifest_sha256'])
+                self.assertEqual((base/'first'/first['archive']).read_bytes(),(base/('out-'+setting)/second['archive']).read_bytes())
+    def test_canonical_archive_rejects_extra_runtime_and_wrong_hash(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'bad.zip';file='secrets.sqlite3';body=b'disposable fixture'
+            def write(content,hash_content):
+                manifest=f'{pkg.digest(hash_content)}  {file}\n'.encode()
+                with zipfile.ZipFile(p,'w') as z:
+                    for n,b in [('MANIFEST.sha256',manifest),(file,content)]:
+                        i=zipfile.ZipInfo(pkg.ROOT_NAME+'/'+n,(2026,12,6,0,0,4));i.create_system=3;i.external_attr=0o100644<<16;z.writestr(i,b)
+            write(body,body)
+            with self.assertRaisesRegex(ValueError,'UNEXPECTED_SOURCE_MEMBER'):verifier.verify(p,canonical=True)
+            write(b'modified',body)
+            with self.assertRaises(ValueError):verifier.verify(p,canonical=True)
+            with zipfile.ZipFile(p,'w') as z:
+                i=zipfile.ZipInfo(pkg.ROOT_NAME+'/MANIFEST.sha256',(2026,12,6,0,0,4));i.create_system=3;i.external_attr=0o100644<<16;z.writestr(i,b'')
+            with self.assertRaisesRegex(ValueError,'REQUIRED_SOURCE_MISSING'):verifier.verify(p,canonical=True)
+    def test_matrix_gate_rejects_mismatch_and_missing_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d)
+            for (os,py),folder in matrix.EXPECTED.items():
+                dir=base/folder;dir.mkdir()
+                r={'work_package':'WS-06','revision':'RC1','status':'PASS','errors':[],'require_real_symlinks':True,'python':py+'.1','platform':'Windows-11' if os.startswith('windows') else 'Linux-test','tests':{'total':276,'skipped':[] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},'link_checks':dict.fromkeys(matrix.LINKS,'file_symlink'),'checks':{k:{'exit_code':0} for k in ('openssl','tests','package','archive-validation')},'archive_identity':{'archive':'x509-provisioning-lab_v0.3.0_RC1_SOURCE.zip','archive_bytes':1000000,'file_count':123,'version':'0.3.0','archive_format':'canonical-stored-v1','review_status':'RELEASE_CANDIDATE','archive_sha256':'a'*64,'manifest_sha256':'b'*64}}
+                path=dir/'integration-ci.json';path.write_text(json.dumps(r),encoding='utf-8')
+            self.assertEqual(matrix.check(base)['jobs'],4)
+            r['archive_identity']['archive_sha256']='c'*64;path.write_text(json.dumps(r),encoding='utf-8')
+            with self.assertRaisesRegex(ValueError,'mismatch'):matrix.check(base)
+            del r['archive_identity']['archive_sha256'];path.write_text(json.dumps(r),encoding='utf-8')
+            with self.assertRaisesRegex(ValueError,'incomplete'):matrix.check(base)
+            path.unlink()
+            with self.assertRaises(OSError):matrix.check(base)

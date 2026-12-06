@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "target_release": "0.3.0",
+  "work_package": "WS-00",
+  "runtime_version": "0.2.2",
+  "original_test_files_unchanged": {
+    "tests/test_hardening.py": "95323317c6fdcfeae2af1f803bae90d061c5b65b268294c10ed471c76b1ae979",
+    "tests/test_assessment_v021.py": "2137fda6a7c783ff6253a1843cc70193602881e60321bd6c04eddb5bd98f61c8",
+    "tests/test_v2.py": "d9abf37e4feb1626d369f8a136029f54d51b295fd12560dab59214ac60e2d2cd",
+    "tests/test_reassessment_v022.py": "66daede66c6727c515d95baf0d2226cdc15f687e9a5b24b939e40b427cb3403a",
+    "tests/test_x509lab.py": "67866f1a2be8bc00d0d5836f858c5459c719c5b7b07b6c6915cdc009105c2413",
+    "tests/test_san_profile.py": "0033f2621d68b957609be3d1773ba0c210408cc0dcf576eb79b2cd435133065f"
+  },
+  "assessment_source_sha256": "37e4118de1c8957e47e2bf01d827d83252f65284dc83b375b0595dffb051f6e5",
+  "regression_copy_sha256": "d0cf962ba5af31552c993dbe122bd100398f5d6ab39d26adc4be6ba80bca9100",
+  "Q01_Q12_AST_unchanged": true,
+  "Q13_original_assertions_preserved": true,
+  "Q13_harness_changes": "source root discovery; optional actual old checkout; disposable source-copy fallback; timeout",
+  "changed_product_files": [
+    "src/x509_provisioning_lab/v2/pki.py"
+  ],
+  "product_delta_only_QA01_guard": true,
+  "baseline_sha256": "ca731958c4728e6e6e8e70e10fbbcf24f6b98b80e0319eeee61d6e0b868f4066",
+  "old_021_sha256": "16c646881634c2e76e3cdd0627ed3f07a2ac1f55ac895d154e1dec4516437e25",
+  "assessment_zip_sha256": "237e4fcd495684eeec55f0d38966eff01cf6c485cf24157ed0510abaf08ac486",
+  "design_zip_sha256": "7449f87b541914da10f6e03ea4555402f2d1eb33f3b46248c66c402a9327aad9"
+}

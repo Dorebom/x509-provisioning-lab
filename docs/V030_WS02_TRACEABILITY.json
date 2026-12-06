@@ -1,0 +1,58 @@
+{
+  "work_package": "WS-02",
+  "baseline": "x509-provisioning-lab_v0.3.0_WS01_SOURCE.zip",
+  "baseline_sha256": "03e140fd604c1b4362d3d8e6405d9b47a45ac9ae5c9d82db2895102488eeed35",
+  "design_sha256": "7449f87b541914da10f6e03ea4555402f2d1eb33f3b46248c66c402a9327aad9",
+  "normal_v2_source_unchanged": true,
+  "existing_test_files_unchanged": {
+    "tests/test_assessment_v021.py": true,
+    "tests/test_fault_catalog.py": false,
+    "tests/test_fault_store.py": true,
+    "tests/test_hardening.py": true,
+    "tests/test_reassessment_v022.py": true,
+    "tests/test_san_profile.py": true,
+    "tests/test_v2.py": true,
+    "tests/test_ws00.py": true,
+    "tests/test_x509lab.py": true
+  },
+  "fault_store_and_model_unchanged": true,
+  "core_profiles_implemented": 18,
+  "advanced_profiles_planned": 6,
+  "test_counts": {
+    "existing": {
+      "pass": 165,
+      "fail": 0,
+      "skip": 2
+    },
+    "new": {
+      "pass": 30,
+      "fail": 0,
+      "skip": 0
+    },
+    "all": {
+      "pass": 195,
+      "fail": 0,
+      "skip": 2
+    }
+  },
+  "environment": {
+    "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "sqlite": "3.46.1",
+    "cryptography": "46.0.4",
+    "openssl": "OpenSSL 3.5.5 27 Jan 2026",
+    "pydantic": "2.13.5"
+  },
+  "upgrade": {
+    "v0.2.1": "PASS",
+    "v0.2.2": "PASS"
+  },
+  "unimplemented": [
+    "six advanced profiles (WS-03)",
+    "public fault HTTP/CLI/ZIP/key-export audit (WS-04)",
+    "Windows and Python 3.11 execution",
+    "GitHub CI",
+    "actual DUT behavior",
+    "final independent assessment"
+  ]
+}

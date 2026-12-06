@@ -1,0 +1,3 @@
+# Source archives preserve exact committed bytes on every OS.
+# All repository inputs are already reviewed source files, not runtime data.
+* -text -filter -working-tree-encoding -ident

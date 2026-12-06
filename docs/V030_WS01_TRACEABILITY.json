@@ -1,0 +1,50 @@
+{
+  "work_package": "WS-01",
+  "baseline": "x509-provisioning-lab_v0.3.0_WS00_SOURCE.zip",
+  "baseline_sha256": "8fb680ab1a8c584c4dd1990e16cfe01aef02377f29fe23bb749d3461506838b7",
+  "design_sha256": "7449f87b541914da10f6e03ea4555402f2d1eb33f3b46248c66c402a9327aad9",
+  "existing_test_files_unchanged": {
+    "tests/test_assessment_v021.py": true,
+    "tests/test_hardening.py": true,
+    "tests/test_reassessment_v022.py": true,
+    "tests/test_san_profile.py": true,
+    "tests/test_v2.py": true,
+    "tests/test_ws00.py": true,
+    "tests/test_x509lab.py": true
+  },
+  "existing_normal_v2_source_unchanged": true,
+  "test_counts": {
+    "existing": {
+      "pass": 128,
+      "fail": 0,
+      "skip": 1
+    },
+    "new": {
+      "pass": 37,
+      "fail": 0,
+      "skip": 1
+    },
+    "all": {
+      "pass": 165,
+      "fail": 0,
+      "skip": 2
+    }
+  },
+  "environment": {
+    "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "sqlite": "3.46.1",
+    "cryptography": "46.0.4",
+    "openssl": "OpenSSL 3.5.5 27 Jan 2026",
+    "pydantic": "2.13.5"
+  },
+  "unimplemented": [
+    "fault generator",
+    "independent inspector",
+    "HTTP/CLI integration",
+    "ZIP and private key export",
+    "Windows actual tests",
+    "Python 3.11",
+    "GitHub CI"
+  ]
+}

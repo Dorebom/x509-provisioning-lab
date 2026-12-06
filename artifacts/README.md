@@ -3,3 +3,7 @@
 All generated CA keys, subject keys, CSRs, certificates, provisioned copies, and metadata live under `artifacts/<root-name>/`.
 
 **Never commit, share, or archive the full `artifacts/` tree.** Use `scripts/package_source.py` to build a source-only release. The CA and subject keys are encrypted, but remain sensitive. This project does not provide OS-user isolation, a hardware-backed key store, a publicly trusted CA, or network revocation services.
+
+## v0.2
+
+The v0.2 service uses `artifacts/v2-repository/` for database and immutable artifact directories, and `artifacts/exports/` for CLI exports. Keep these out of Git. Do not use `v2-repository` or `exports` as a legacy lab root.

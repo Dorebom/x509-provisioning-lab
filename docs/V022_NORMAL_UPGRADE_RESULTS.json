@@ -1,0 +1,18 @@
+{
+  "from_v0.2.0": {
+    "status": "PASS",
+    "old_database_opened": true,
+    "idempotency_replay": 2,
+    "external_csr_subject_preserved": true,
+    "legacy_generation_retained": true,
+    "schema_migration_required": false
+  },
+  "from_v0.2.1": {
+    "status": "PASS",
+    "old_database_opened": true,
+    "idempotency_replay": 2,
+    "external_csr_subject_preserved": true,
+    "legacy_generation_retained": true,
+    "schema_migration_required": false
+  }
+}

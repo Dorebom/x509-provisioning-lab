@@ -1,0 +1,166 @@
+{
+  "status": "PASS",
+  "executed_target": "WS-05",
+  "note": "Historical upgrade scripts retain their original runtime and target labels; all new-side subprocesses used WS-05 source. All repositories were disposable.",
+  "checks": {
+    "v020": {
+      "status": "PASS",
+      "old_database_opened": true,
+      "idempotency_replay": 2,
+      "external_csr_subject_preserved": true,
+      "legacy_generation_retained": true,
+      "schema_migration_required": false
+    },
+    "v021": {
+      "status": "PASS",
+      "actual_old_version": "0.2.1",
+      "runtime_version": "0.2.2",
+      "target_release": "0.3.0",
+      "work_package": "WS-00",
+      "schema": 2,
+      "old_invalid_verify_rejected": 3,
+      "old_invalid_issue_replay_rejected": 2,
+      "old_invalid_renew_replay_rejected": 1,
+      "old_invalid_info_list_preserved": 3,
+      "old_invalid_export_preserved": 6,
+      "new_empty_issue_rejected": 2,
+      "new_empty_renew_rejected": 2,
+      "old_normal_verify_and_replay": 2,
+      "old_database_4_tables_unchanged_before_valid_writes": true,
+      "old_files_unchanged_after_valid_writes": true,
+      "old_rows_unchanged_after_valid_writes": true,
+      "normal_renew_generation": 2,
+      "absent_san_retry_success": 2,
+      "schema_migration_required": false
+    },
+    "v021_san": {
+      "status": "PASS",
+      "old_version": "0.2.1",
+      "new_version": "0.2.2",
+      "schema": 2,
+      "existing_objects": 7,
+      "old_valid_verify": 2,
+      "old_valid_historical_replay": 2,
+      "old_invalid_verify_rejected": 3,
+      "old_invalid_replay_rejected": 3,
+      "old_invalid_renew_rejected": 1,
+      "old_invalid_export_preserved": 3,
+      "old_files_unchanged": true,
+      "old_database_unchanged_before_valid_renew": true,
+      "valid_renew_generation": 2,
+      "schema_migration_required": false
+    },
+    "v022": {
+      "status": "PASS",
+      "actual_old_version": "0.2.2",
+      "runtime_version": "0.2.2",
+      "target_release": "0.3.0",
+      "work_package": "WS-00",
+      "schema": 2,
+      "old_invalid_verify_rejected": 3,
+      "old_invalid_issue_replay_rejected": 2,
+      "old_invalid_renew_replay_rejected": 1,
+      "old_invalid_info_list_preserved": 3,
+      "old_invalid_export_preserved": 6,
+      "new_empty_issue_rejected": 2,
+      "new_empty_renew_rejected": 2,
+      "old_normal_verify_and_replay": 2,
+      "old_database_4_tables_unchanged_before_valid_writes": true,
+      "old_files_unchanged_after_valid_writes": true,
+      "old_rows_unchanged_after_valid_writes": true,
+      "normal_renew_generation": 2,
+      "absent_san_retry_success": 2,
+      "schema_migration_required": false
+    },
+    "ws02": {
+      "status": "PASS",
+      "source_generator": "0.3.0-ws02",
+      "target_generator": "0.3.0-ws03",
+      "old_runs_replayed_and_inspected": 18,
+      "old_key_plans_reassembled": 36,
+      "old_planned_scenario_generated": true,
+      "old_normal_db_and_files_unchanged": true,
+      "old_fault_rows_and_files_unchanged": true,
+      "schema_migration_required": false,
+      "normal_schema": 2,
+      "fault_schema": 1
+    },
+    "ws03": {
+      "status": "PASS",
+      "source": "WS-03 actual source",
+      "target": "WS-04",
+      "runs_replayed_and_inspected": 24,
+      "public_bundles_verified": 48,
+      "private_exports_verified_and_audited": 48,
+      "normal_unchanged": true,
+      "old_fault_rows_and_files_unchanged": true,
+      "normal_schema": 2,
+      "fault_schema": 1,
+      "schema_migration_required": false
+    },
+    "ws04": {
+      "status": "PASS",
+      "source": "WS-04 actual source",
+      "target": "WS-05",
+      "old_private_export_audit_rows_retained": 48,
+      "runs_replayed_and_inspected": 24,
+      "public_bundles_verified": 48,
+      "private_exports_verified_and_audited": 48,
+      "normal_unchanged": true,
+      "old_fault_rows_and_files_unchanged": true,
+      "normal_schema": 2,
+      "fault_schema": 1,
+      "schema_migration_required": false
+    }
+  },
+  "source_archives": {
+    "v020": {
+      "schema": "x509lab.archive-validation/v1",
+      "status": "PASS",
+      "zip_sha256": "2ae7aef80b93e0b0c7bc9f9e9616fbf2e1c04f1cb074e6bdccf417ac89e87786",
+      "member_count": 43,
+      "manifest_entries": 42,
+      "runtime_artifacts_included": false
+    },
+    "v021": {
+      "schema": "x509lab.archive-validation/v1",
+      "status": "PASS",
+      "zip_sha256": "16c646881634c2e76e3cdd0627ed3f07a2ac1f55ac895d154e1dec4516437e25",
+      "member_count": 51,
+      "manifest_entries": 50,
+      "runtime_artifacts_included": false
+    },
+    "v022": {
+      "schema": "x509lab.archive-validation/v1",
+      "status": "PASS",
+      "zip_sha256": "ca731958c4728e6e6e8e70e10fbbcf24f6b98b80e0319eeee61d6e0b868f4066",
+      "member_count": 60,
+      "manifest_entries": 59,
+      "runtime_artifacts_included": false
+    },
+    "ws02": {
+      "schema": "x509lab.archive-validation/v1",
+      "status": "PASS",
+      "zip_sha256": "42a522e5b8b3bf28f5daccf5ca557f719c05198b28457e91117e4b40b400202b",
+      "member_count": 88,
+      "manifest_entries": 87,
+      "runtime_artifacts_included": false
+    },
+    "ws03": {
+      "schema": "x509lab.archive-validation/v1",
+      "status": "PASS",
+      "zip_sha256": "91f25dac670f1c6266b879e0316b6e517ffc2814834b213ab8d4969a2050cfbb",
+      "member_count": 95,
+      "manifest_entries": 94,
+      "runtime_artifacts_included": false
+    },
+    "ws04": {
+      "schema": "x509lab.archive-validation/v1",
+      "status": "PASS",
+      "zip_sha256": "79826199da49484da1f5b00ae7444a6e7f9d1a169dca472b3cae77ec5b76d551",
+      "member_count": 106,
+      "manifest_entries": 105,
+      "runtime_artifacts_included": false
+    }
+  }
+}

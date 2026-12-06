@@ -117,11 +117,12 @@ def check_path_no_symlinks(root: Path, path: Path) -> None:
     except ValueError as exc:
         raise LabCAError("PATH_OUTSIDE_ROOT", "Refusing a path outside lab root") from exc
     cursor = resolved_root
-    if cursor.is_symlink():
+    from .paths import is_link_or_reparse
+    if is_link_or_reparse(cursor):
         raise LabCAError("SYMLINK_REJECTED", str(cursor))
     for part in components:
         cursor = cursor / part
-        if cursor.is_symlink():
+        if is_link_or_reparse(cursor):
             raise LabCAError("SYMLINK_REJECTED", str(cursor))
 
 

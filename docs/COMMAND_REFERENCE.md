@@ -1,5 +1,7 @@
 # Command reference
 
+For v0.2 see [API and CLI contract](V2_API.md). The following commands remain available in the legacy launcher.
+
 Command pattern (from extracted source root):
 
 ```text

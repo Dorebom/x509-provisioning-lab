@@ -215,15 +215,10 @@ class CertificateWorkflowTests(unittest.TestCase):
     def test_25_symlink_key_rejected(self):
         self.create()
         dest = subject_paths(self.root, "client-alpha", "client-alpha")["key"]
-        original = dest.read_bytes()
-        dest.unlink()
-        alternative = self.root / "key-alternative.bin"
-        alternative.write_bytes(original)
-        try:
-            dest.symlink_to(alternative)
-        except (NotImplementedError, OSError):
-            self.skipTest("Symlink creation not permitted on this system")
-        self.error("SYMLINK_REJECTED", check_subject_key, self.root, "client-alpha", None, SUBJECT_PASSWORD)
+        from link_test_support import redirected_file
+        with redirected_file(dest,self.root,'test_25_symlink_key_rejected'):
+            self.error("SYMLINK_REJECTED", check_subject_key, self.root, "client-alpha", None, SUBJECT_PASSWORD)
+        self.assertTrue(check_subject_key(self.root, 'client-alpha', None, SUBJECT_PASSWORD)['csr_public_key_matches'])
 
     def test_26_reject_outside_root_and_path_traversal(self):
         self.error("ROOT_OUTSIDE_ARTIFACTS", resolve_lab_root, artifacts_directory().parent / "unsafe")

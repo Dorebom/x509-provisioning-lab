@@ -1,0 +1,16 @@
+test_01_https_all_24_export_oracles_and_normal_invariance (test_fault_integration.IntegrationTests.test_01_https_all_24_export_oracles_and_normal_invariance) ... ok
+test_02_https_transport_auth_and_exported_mtls (test_fault_integration.IntegrationTests.test_02_https_transport_auth_and_exported_mtls) ... WS05 OBSERVATION: wrong_ku native TLS=accepted; explicit digitalSignature policy=reject; DUT not tested
+ok
+test_03_concurrent_real_https_replay_and_restart_http (test_fault_integration.IntegrationTests.test_03_concurrent_real_https_replay_and_restart_http) ... WS05 OBSERVATION: concurrent requests=6, initial busy=4, converged runs=1
+ok
+test_04_real_engine_process_crash_and_restart_isolation (test_fault_integration.IntegrationTests.test_04_real_engine_process_crash_and_restart_isolation) ... ok
+test_05_https_corruption_and_source_loss_are_not_faults (test_fault_integration.IntegrationTests.test_05_https_corruption_and_source_loss_are_not_faults) ... ok
+test_06_disabled_restart_and_lan_guards (test_fault_integration.IntegrationTests.test_06_disabled_restart_and_lan_guards) ... ok
+test_07_https_external_csr_and_der_key_authorization (test_fault_integration.IntegrationTests.test_07_https_external_csr_and_der_key_authorization) ... ok
+test_08_https_advanced_der_and_reverse_direction (test_fault_integration.IntegrationTests.test_08_https_advanced_der_and_reverse_direction) ... ok
+test_09_two_processes_same_repository_same_idempotency_key (test_fault_integration.IntegrationTests.test_09_two_processes_same_repository_same_idempotency_key) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 20.995s
+
+OK

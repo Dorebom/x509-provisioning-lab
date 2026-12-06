@@ -1,0 +1,43 @@
+test_all_catalog_types_have_typed_params (test_fault_catalog.FaultCatalogTests.test_all_catalog_types_have_typed_params) ... ok
+test_catalog_complete_and_not_executable (test_fault_catalog.FaultCatalogTests.test_catalog_complete_and_not_executable) ... ok
+test_extra_fields_and_wrong_parameter_type (test_fault_catalog.FaultCatalogTests.test_extra_fields_and_wrong_parameter_type) ... ok
+test_ids_target_and_format (test_fault_catalog.FaultCatalogTests.test_ids_target_and_format) ... ok
+test_mode_and_trusted_scope_strict (test_fault_catalog.FaultCatalogTests.test_mode_and_trusted_scope_strict) ... ok
+test_reference_identity_strict (test_fault_catalog.FaultCatalogTests.test_reference_identity_strict) ... ok
+test_reference_time_canonical_utc_and_strict (test_fault_catalog.FaultCatalogTests.test_reference_time_canonical_utc_and_strict) ... ok
+test_strict_offset_and_default (test_fault_catalog.FaultCatalogTests.test_strict_offset_and_default) ... ok
+test_audit_and_replay_metadata_corruption (test_fault_store.FaultStoreTests.test_audit_and_replay_metadata_corruption) ... ok
+test_concurrent_scenario_and_run_replay (test_fault_store.FaultStoreTests.test_concurrent_scenario_and_run_replay) ... ok
+test_controlled_failure_after_stage_or_rename_rolls_back (test_fault_store.FaultStoreTests.test_controlled_failure_after_stage_or_rename_rolls_back) ... ok
+test_cross_lab_source_and_revision_refused (test_fault_store.FaultStoreTests.test_cross_lab_source_and_revision_refused) ... ok
+test_db_disappearance_not_reinitialized (test_fault_store.FaultStoreTests.test_db_disappearance_not_reinitialized) ... ok
+test_direct_mode_applicability (test_fault_store.FaultStoreTests.test_direct_mode_applicability) ... ok
+test_external_csr_key_permission (test_fault_store.FaultStoreTests.test_external_csr_key_permission) ... ok
+test_intentional_absence_and_added_file_corruption (test_fault_store.FaultStoreTests.test_intentional_absence_and_added_file_corruption) ... ok
+test_intentional_malformed_bytes_and_actual_tampering (test_fault_store.FaultStoreTests.test_intentional_malformed_bytes_and_actual_tampering) ... ok
+test_legacy_reserved_root_and_normal_ids_separated (test_fault_store.FaultStoreTests.test_legacy_reserved_root_and_normal_ids_separated) ... ok
+test_manifest_db_hash_and_source_binding_checks (test_fault_store.FaultStoreTests.test_manifest_db_hash_and_source_binding_checks) ... ok
+test_missing_audit_row_and_db_corruption_detected (test_fault_store.FaultStoreTests.test_missing_audit_row_and_db_corruption_detected) ... ok
+test_missing_intermediate_storage (test_fault_store.FaultStoreTests.test_missing_intermediate_storage) ... ok
+test_mixed_generation_key_and_issuer_checks (test_fault_store.FaultStoreTests.test_mixed_generation_key_and_issuer_checks) ... ok
+test_no_normal_read_on_run_replay_after_source_removed (test_fault_store.FaultStoreTests.test_no_normal_read_on_run_replay_after_source_removed) ... ok
+test_normal_http_isolated_from_fault_store_failure (test_fault_store.FaultStoreTests.test_normal_http_isolated_from_fault_store_failure) ... ok
+test_private_and_evidence_files_hash_not_public (test_fault_store.FaultStoreTests.test_private_and_evidence_files_hash_not_public) ... ok
+test_process_crash_after_publish_before_db_commit (test_fault_store.FaultStoreTests.test_process_crash_after_publish_before_db_commit) ... ok
+test_quota_and_request_validation (test_fault_store.FaultStoreTests.test_quota_and_request_validation) ... ok
+test_reject_unencrypted_and_misplaced_der_key (test_fault_store.FaultStoreTests.test_reject_unencrypted_and_misplaced_der_key) ... ok
+test_reruns_and_fixed_timestamp (test_fault_store.FaultStoreTests.test_reruns_and_fixed_timestamp) ... ok
+test_run_byte_limit_invalid_path_and_inventory (test_fault_store.FaultStoreTests.test_run_byte_limit_invalid_path_and_inventory) ... ok
+test_scenario_fixed_sources_revision_pagination (test_fault_store.FaultStoreTests.test_scenario_fixed_sources_revision_pagination) ... ok
+test_scenario_replay_conflict_and_actor_scope (test_fault_store.FaultStoreTests.test_scenario_replay_conflict_and_actor_scope) ... ok
+test_schema_and_default_disabled_isolation (test_fault_store.FaultStoreTests.test_schema_and_default_disabled_isolation) ... ok
+test_static_role_identity_and_overlay_checks (test_fault_store.FaultStoreTests.test_static_role_identity_and_overlay_checks) ... ok
+test_symlink_and_hardlink_refused (test_fault_store.FaultStoreTests.test_symlink_and_hardlink_refused) ... ok
+test_unauthorized_and_cross_lab (test_fault_store.FaultStoreTests.test_unauthorized_and_cross_lab) ... ok
+test_windows_fault_junction_reserved (test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved) ... skipped 'Windows real Junction test'
+test_wrong_intermediate_binding_and_same_issuer_rejected (test_fault_store.FaultStoreTests.test_wrong_intermediate_binding_and_same_issuer_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 3.212s
+
+OK (skipped=1)

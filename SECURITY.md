@@ -1,5 +1,9 @@
 # Security considerations
 
+WS-04 exposes the lab-only Fault Injection API only after explicit opt-in. Ordinary scoped tokens cannot invoke it. Never grant fault or private-export permission to untrusted users; use a dedicated private network and test-only trust anchors. See [fault API security and operation](docs/V030_WS04_ja.md). Do not export CA private keys; Leaf-key ZIPs remain sensitive. Fault mode is not a production CA or an isolation boundary against hostile local OS users.
+
+For v0.2 API and SQLite storage see [V2 design and security boundary](docs/V2_DESIGN.md). The original notes below describe the legacy v0.1 workflow. All modes remain TEST ONLY. See [v0.2.2 normal SAN policy](docs/V022_NORMAL_PROFILE_ja.md) for URI/DNS/IP syntax and historic-artifact handling. SAN checks are syntax/profile checks, not identity authorization or scheme-specific semantic checks. See [v0.2.1 hardening](docs/V021_HARDENING_ja.md) for stricter input handling, reserved namespaces, replay integrity and reparse-point handling.
+
 This project creates **test credentials**. It is intentionally not a public trust service or production-grade CA.
 
 ## Supported uses
