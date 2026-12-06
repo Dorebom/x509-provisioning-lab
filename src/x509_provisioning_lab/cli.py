@@ -42,8 +42,9 @@ def artifacts_directory() -> Path:
 
 def resolve_lab_root(requested: Path | None) -> Path:
     """Resolve test outputs beneath this checkout's artifacts directory."""
+    from .paths import is_link_or_reparse
     artifacts = artifacts_directory()
-    if not artifacts.is_dir() or artifacts.is_symlink() or getattr(artifacts, 'is_junction', lambda: False)():
+    if not artifacts.is_dir() or any(is_link_or_reparse(x) for x in (artifacts,*artifacts.parents)):
         raise LabCAError("ARTIFACTS_DIRECTORY_UNAVAILABLE", "A real artifacts/ directory must exist beside the source")
     raw = requested or Path("default")
     if ".." in raw.parts:
@@ -58,10 +59,17 @@ def resolve_lab_root(requested: Path | None) -> Path:
     resolved = candidate.resolve(strict=False)
     if resolved == root or not resolved.is_relative_to(root):
         raise LabCAError("ROOT_OUTSIDE_ARTIFACTS", "The output root must be a subfolder of artifacts/")
+    reserved = {'v2-repository', 'fault-repository', 'exports'}
+    try:
+        raw_parts = candidate.absolute().relative_to(artifacts.absolute()).parts
+    except ValueError as exc:
+        raise LabCAError("ROOT_OUTSIDE_ARTIFACTS", "The output root must be beneath artifacts") from exc
+    if any(parts and parts[0].casefold().rstrip(' .') in reserved for parts in (raw_parts, resolved.relative_to(root).parts)):
+        raise LabCAError("RESERVED_ROOT", "Reserved repository storage namespace")
     cursor = artifacts
-    for part in candidate.absolute().relative_to(artifacts.absolute()).parts:
+    for part in raw_parts:
         cursor = cursor / part
-        if cursor.is_symlink() or getattr(cursor, 'is_junction', lambda: False)():
+        if is_link_or_reparse(cursor):
             raise LabCAError("ROOT_LINK_REJECTED", "Symlinks and junctions under artifacts/ are not accepted")
     if resolved.exists() and not resolved.is_dir():
         raise LabCAError("ROOT_NOT_DIRECTORY", "Output root is not a directory")

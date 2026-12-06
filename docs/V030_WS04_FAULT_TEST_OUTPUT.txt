@@ -1,0 +1,38 @@
+test_01_disabled_no_store_and_auth_order (test_fault_api.FaultAPITests.test_01_disabled_no_store_and_auth_order) ... ok
+test_02_old_token_config_and_strict_permission (test_fault_api.FaultAPITests.test_02_old_token_config_and_strict_permission) ... ok
+test_03_catalog_and_admin_ready (test_fault_api.FaultAPITests.test_03_catalog_and_admin_ready) ... ok
+test_04_openapi_docs_and_existing_api (test_fault_api.FaultAPITests.test_04_openapi_docs_and_existing_api) ... ok
+test_05_scenario_revision_and_pagination (test_fault_api.FaultAPITests.test_05_scenario_revision_and_pagination) ... ok
+test_06_run_repeat_and_inspect (test_fault_api.FaultAPITests.test_06_run_repeat_and_inspect) ... ok
+test_07_cross_lab_hidden_object_and_source (test_fault_api.FaultAPITests.test_07_cross_lab_hidden_object_and_source) ... ok
+test_08_normal_and_key_only_tokens_no_fault_access (test_fault_api.FaultAPITests.test_08_normal_and_key_only_tokens_no_fault_access) ... ok
+test_09_public_bundle_exact_missing_intermediate (test_fault_api.FaultAPITests.test_09_public_bundle_exact_missing_intermediate) ... ok
+test_10_private_key_requires_independent_permission_and_audit (test_fault_api.FaultAPITests.test_10_private_key_requires_independent_permission_and_audit) ... ok
+test_11_der_and_wrong_key_export (test_fault_api.FaultAPITests.test_11_der_and_wrong_key_export) ... ok
+test_12_external_csr_no_key (test_fault_api.FaultAPITests.test_12_external_csr_no_key) ... ok
+test_13_intentional_corrupt_key_not_real_secret (test_fault_api.FaultAPITests.test_13_intentional_corrupt_key_not_real_secret) ... ok
+test_14_corrupt_or_missing_leaf_bundle_preserves_bytes (test_fault_api.FaultAPITests.test_14_corrupt_or_missing_leaf_bundle_preserves_bytes) ... ok
+test_15_root_shadow_trust_and_internal_evidence_not_exported (test_fault_api.FaultAPITests.test_15_root_shadow_trust_and_internal_evidence_not_exported) ... ok
+test_16_all_catalog_routes (test_fault_api.FaultAPITests.test_16_all_catalog_routes) ... ok
+test_17_strict_inputs_and_no_echo (test_fault_api.FaultAPITests.test_17_strict_inputs_and_no_echo) ... ok
+test_18_size_limits_actual_body_and_auth_precedence (test_fault_api.FaultAPITests.test_18_size_limits_actual_body_and_auth_precedence) ... ok
+test_19_quota_idem_replay_and_conflict (test_fault_api.FaultAPITests.test_19_quota_idem_replay_and_conflict) ... ok
+test_20_concurrent_run_retry_same_key (test_fault_api.FaultAPITests.test_20_concurrent_run_retry_same_key) ... ok
+test_21_live_corruption_replay_and_ready (test_fault_api.FaultAPITests.test_21_live_corruption_replay_and_ready) ... ok
+test_22_startup_fault_failure_isolated (test_fault_api.FaultAPITests.test_22_startup_fault_failure_isolated) ... ok
+test_23_missing_source_key_public_bundle_survives (test_fault_api.FaultAPITests.test_23_missing_source_key_public_bundle_survives) ... ok
+test_24_fault_ids_never_accepted_by_normal_api (test_fault_api.FaultAPITests.test_24_fault_ids_never_accepted_by_normal_api) ... ok
+test_25_inspector_failure_does_not_publish_or_echo (test_fault_api.FaultAPITests.test_25_inspector_failure_does_not_publish_or_echo) ... ok
+test_26_audit_admin_pagination (test_fault_api.FaultAPITests.test_26_audit_admin_pagination) ... ok
+test_27_cli_api_shared_store_and_safe_output (test_fault_api.FaultAPITests.test_27_cli_api_shared_store_and_safe_output) ... ok
+test_28_no_private_release_if_audit_fails (test_fault_api.FaultAPITests.test_28_no_private_release_if_audit_fails) ... ok
+test_29_fixed_mode_from_environment_is_startup_only (test_fault_api.FaultAPITests.test_29_fixed_mode_from_environment_is_startup_only) ... ok
+test_30_run_body_and_query_bounds (test_fault_api.FaultAPITests.test_30_run_body_and_query_bounds) ... ok
+test_31_reject_ambiguous_json_query_and_headers (test_fault_api.FaultAPITests.test_31_reject_ambiguous_json_query_and_headers) ... ok
+test_32_real_fault_http_server (test_fault_api.FaultAPITests.test_32_real_fault_http_server) ... ok
+test_33_der_encrypted_and_pathlen_order_and_overlay (test_fault_api.FaultAPITests.test_33_der_encrypted_and_pathlen_order_and_overlay) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 13.905s
+
+OK

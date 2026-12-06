@@ -12,7 +12,8 @@ from pathlib import Path
 
 PREFIX = "x509-provisioning-lab/"
 SECRET_PEM = re.compile(rb"(?m)^-----BEGIN (?:ENCRYPTED |RSA |EC |OPENSSH )?PRIVATE KEY-----\r?$")
-SECRET_SUFFIX = re.compile(r"(?:\.key(?:\.pem)?|\.p12|\.pfx|\.jks|\.env(?:\..*)?)$", re.I)
+CERT_PEM = re.compile(rb"(?m)^-----BEGIN (?:CERTIFICATE|CERTIFICATE REQUEST|NEW CERTIFICATE REQUEST)-----\r?$")
+SECRET_SUFFIX = re.compile(r"(?:\.key(?:\.pem|\.der)?|\.p8|\.p12|\.pfx|\.jks|\.env(?:\..*)?)$", re.I)
 BANNED = tuple(bytes.fromhex(h) for h in (
     "4543484f4e4554",   # legacy organization marker, coded to avoid reintroducing it in published text
     "53504b4757", "53504b2d4757", "53504b5f4757", "e6a99fe599a8e8aa8de8a8bc",
@@ -46,7 +47,7 @@ def verify(path: Path) -> dict:
                 raise ValueError(f"MANIFEST_HASH_MISMATCH:{name}")
             if name.startswith("artifacts/") and name != "artifacts/README.md":
                 raise ValueError("RUNTIME_ARTIFACT_IN_ARCHIVE")
-            if SECRET_SUFFIX.search(name) or SECRET_PEM.search(body) or any(t in body for t in BANNED):
+            if SECRET_SUFFIX.search(name) or SECRET_PEM.search(body) or CERT_PEM.search(body) or any(t in body for t in BANNED):
                 raise ValueError(f"PRIVATE_MATERIAL_OR_TOKEN:{name}")
         return {"schema": "x509lab.archive-validation/v1", "status": "PASS",
                 "zip_sha256": digest(path.read_bytes()), "member_count": len(names),

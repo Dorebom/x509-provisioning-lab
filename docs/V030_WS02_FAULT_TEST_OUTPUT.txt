@@ -1,0 +1,35 @@
+test_01_all_core_profiles_both_targets_and_formats (test_fault_generator.CoreFaultTests.test_01_all_core_profiles_both_targets_and_formats) ... ok
+test_02_leaf_time_windows_and_openssl (test_fault_generator.CoreFaultTests.test_02_leaf_time_windows_and_openssl) ... ok
+test_03_shadow_intermediate_time (test_fault_generator.CoreFaultTests.test_03_shadow_intermediate_time) ... ok
+test_04_missing_intermediate_and_wrong_intermediate (test_fault_generator.CoreFaultTests.test_04_missing_intermediate_and_wrong_intermediate) ... ok
+test_05_wrong_root_evidence_not_distributed (test_fault_generator.CoreFaultTests.test_05_wrong_root_evidence_not_distributed) ... ok
+test_06_key_material_permissions_and_mismatch (test_fault_generator.CoreFaultTests.test_06_key_material_permissions_and_mismatch) ... ok
+test_07_wrong_ku_and_eku (test_fault_generator.CoreFaultTests.test_07_wrong_ku_and_eku) ... ok
+test_08_dual_role_eku (test_fault_generator.CoreFaultTests.test_08_dual_role_eku) ... ok
+test_09_san_mismatch_dns_uri_ip (test_fault_generator.CoreFaultTests.test_09_san_mismatch_dns_uri_ip) ... ok
+test_10_invalid_san_signed_but_normal_profile_rejects (test_fault_generator.CoreFaultTests.test_10_invalid_san_signed_but_normal_profile_rejects) ... ok
+test_11_overlays_only_target (test_fault_generator.CoreFaultTests.test_11_overlays_only_target) ... ok
+test_12_malformed_missing_and_corrupt_key (test_fault_generator.CoreFaultTests.test_12_malformed_missing_and_corrupt_key) ... ok
+test_13_fixed_generation_after_renewal_and_replay_after_revocation (test_fault_generator.CoreFaultTests.test_13_fixed_generation_after_renewal_and_replay_after_revocation) ... ok
+test_14_window_unavailable_no_partial_write (test_fault_generator.CoreFaultTests.test_14_window_unavailable_no_partial_write) ... ok
+test_15_invalid_baseline_and_locked_signer (test_fault_generator.CoreFaultTests.test_15_invalid_baseline_and_locked_signer) ... ok
+test_16_no_key_unlock_when_unnecessary (test_fault_generator.CoreFaultTests.test_16_no_key_unlock_when_unnecessary) ... ok
+test_17_external_csr_spki_and_no_key_export (test_fault_generator.CoreFaultTests.test_17_external_csr_spki_and_no_key_export) ... ok
+test_18_direct_mode (test_fault_generator.CoreFaultTests.test_18_direct_mode) ... ok
+test_19_advanced_catalog_not_executable (test_fault_generator.CoreFaultTests.test_19_advanced_catalog_not_executable) ... ok
+test_20_inspector_rejects_bad_generator_outputs (test_fault_generator.CoreFaultTests.test_20_inspector_rejects_bad_generator_outputs) ... ok
+test_21_inspection_failure_prevents_commit_and_releases_slot (test_fault_generator.CoreFaultTests.test_21_inspection_failure_prevents_commit_and_releases_slot) ... ok
+test_22_concurrency_and_busy (test_fault_generator.CoreFaultTests.test_22_concurrency_and_busy) ... ok
+test_23_historical_run_survives_source_loss_but_inspection_reports (test_fault_generator.CoreFaultTests.test_23_historical_run_survives_source_loss_but_inspection_reports) ... ok
+test_24_post_publication_corruption_not_expected_fault (test_fault_generator.CoreFaultTests.test_24_post_publication_corruption_not_expected_fault) ... ok
+test_25_authorization_and_untrusted_parameters (test_fault_generator.CoreFaultTests.test_25_authorization_and_untrusted_parameters) ... ok
+test_26_real_mtls_control_and_wrong_key_load (test_fault_generator.CoreFaultTests.test_26_real_mtls_control_and_wrong_key_load) ... ok
+test_27_reference_time_and_outdated_baseline (test_fault_generator.CoreFaultTests.test_27_reference_time_and_outdated_baseline) ... ok
+test_28_time_arithmetic_outside_x509_range (test_fault_generator.CoreFaultTests.test_28_time_arithmetic_outside_x509_range) ... ok
+test_29_inspector_rejects_other_malformed_bytes_and_overlay_metadata (test_fault_generator.CoreFaultTests.test_29_inspector_rejects_other_malformed_bytes_and_overlay_metadata) ... ok
+test_30_invalid_san_full_capacity_retains_other_identities (test_fault_generator.CoreFaultTests.test_30_invalid_san_full_capacity_retains_other_identities) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 7.562s
+
+OK

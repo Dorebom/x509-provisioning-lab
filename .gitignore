@@ -19,3 +19,10 @@ __pycache__/
 *.jks
 .env
 .env.*
+
+# v0.2: never track generated key exports or SQLite files outside artifacts either
+*.key.der
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm

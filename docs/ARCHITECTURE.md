@@ -1,5 +1,7 @@
 # Architecture
 
+For v0.2 see [V2 design](V2_DESIGN.md). The following is the legacy direct-mode architecture.
+
 ```mermaid
 flowchart LR
     I[Local subject] -->|Generates P-256 key + CSR| Q[Signed CSR]

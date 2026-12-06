@@ -1,5 +1,85 @@
 # Release notes
 
+## v0.3.0 development milestone — WS-05 FIX02
+
+- Fix H12 native Windows `mklink /J` output decoding under Python UTF-8 mode; share a binary subprocess helper across Junction tests.
+- Preserve real guard verification, require exact rejection codes in H12, and fail on Junction creation errors or timeouts.
+- Add three portable native-output regression tests (271 cumulative); maintain strict Windows Junction and real-symlink matrix policies.
+- Product source, runtime 0.2.2 and repository schemas unchanged; G02 HOLD pending CI evidence.
+
+## v0.3.0 development milestone — WS-05 FIX01
+
+- Classify TLS peer certificate rejection separately from transport resets. Require the expected certificate verification code and independent OpenSSL oracle.
+- Isolate test-run bytecode caches and compare CLI/API/OpenAPI versions against source project metadata.
+- Exercise real Windows Junction fallback when file symlink privilege is unavailable in local tests; formal matrix requires actual symlinks. Keep hardlink verification independent.
+- No change to runtime PKI, API, schemas or version. G02 remains HOLD.
+
+## v0.3.0 development milestone — WS-05
+
+- Added 9 transport-to-fixture integration tests, real HTTPS/HTTP, OpenSSL, TLS 1.3 mTLS, two-process replay, crash isolation and actual WS-04 upgrade audit preservation.
+- Strengthened CI skip gate and evidence upload. Local Linux suite: 261 passed / 263; 2 Windows-only skips; G02 HOLD pending platform CI.
+- No changes to product source, existing test files, DB schemas or runtime version. See [WS-05 report](docs/V030_WS05_ja.md).
+
+## v0.3.0 development milestone — WS-04 (2026-12-06)
+
+- Connect all 24 fault profiles through 12 authenticated REST operations and 11 trusted local CLI commands. Explicit opt-in; scoped fault_access defaults false.
+- Side-specific public/authorized private ZIP exports, isolated readiness, body limit, strict JSON, independent permissions and per-export audit. Retain normal schema 2 and fault schema 1.
+- 33 new acceptance tests; cumulative 254 tests, 252 PASS / 0 FAIL / 2 Windows-only SKIP on Linux. Actual WS-03 Runs: 24 replays/inspections, 48 public and 48 authorized private exports.
+- See [WS-04 report](docs/V030_WS04_ja.md). This is an intermediate milestone; runtime remains 0.2.2.
+
+## v0.3.0 development milestone — WS-03 (2026-12-06)
+
+- Complete all 24 catalog fault types. Six advanced profiles: expired_root, invalid_signature, issuer_not_ca, pathlen_exceeded, unknown_critical_extension, mixed_generation (key/intermediate).
+- Expired-root trust override only on the verifier side. Signature fault changes exactly one bit in ECDSA r and preserves the original TBS. Pathlen fault retains the original constrained intermediate and adds one ephemeral subCA. No arbitrary signing parameters or CA key persistence.
+- Independently inspect actual certificate bytes, ordered presentation, constraints, pinned replacement generations and exact trust override. Require explicit authorized private-key assembly; no public export endpoint yet.
+- Preserve schema 2 normal and schema 1 fault repositories; actual WS-02 18 historical Runs and 36 key plans rechecked, no stored changes. Runtime/API version remains 0.2.2 until WS-06.
+- 24 new tests; cumulative 221 tests, 219 PASS / 0 FAIL / 2 Windows-only SKIP in Linux with actual v0.2.1 source. G01 engine coverage complete; public API/CLI and integration release gates remain outstanding.
+- See [WS-03 report](docs/V030_WS03_ja.md).
+
+## v0.3.0 development milestone — WS-02 (2026-12-06)
+
+- Read-only, fixed-generation baseline capture and core fault engine (18 catalog types).
+- Inspect actual certificate signatures, semantic changes, presentation artifacts, trust anchors and key plans before committing a Run.
+- Preserve normal repositories and the opposite endpoint; support direct mode, PEM/DER, controlled validity windows, Run-local revocation overlays, and bounded generation concurrency.
+- Re-inspection and authorized internal encrypted key assembly; no public fault router/CLI/ZIP or key-export audit adapter yet. Six advanced profiles remain WS-03.
+- 30 new tests; cumulative 197 tests, 195 PASS / 0 FAIL / 2 Windows-only SKIP in Linux. Runtime/API version stays 0.2.2.
+- See [WS-02 report](docs/V030_WS02_ja.md).
+
+## v0.3.0 development milestone — WS-00 (2026-12-06)
+
+- QA-01: reject explicitly empty CSR SAN extensions on the shared validation path.
+- Integrate Q01–Q13 without relaxing acceptance conditions; Q13 supports actual v0.2.1 fixtures and an isolated fallback for routine CI.
+- No DB/API schema change or Fault Injection. Intermediate source milestone; runtime version remains 0.2.2 until WS-06.
+- See [WS-00 quality gate](docs/V030_WS00_ja.md).
+
+## v0.2.2 — Normal Profile Validation (2026-12-06)
+
+- RA-01: shared URI component grammar, strict percent encoding, authority host and scheme-specific-part checks across normal issuance, CSR, renewal, verify and issuance/renewal replay.
+- RA-02: deterministic DNS normalization (one trailing dot), strict IP input and `INVALID_SAN` errors, duplicate checks after normalization.
+- RA-03: corrected startup/readiness integrity documentation.
+- Preserve historic artifacts and DB schema 2. Normal verify and issuance/renewal replay reject historic malformed SANs; export remains available for inspection.
+- Include previous 16 independent reassessment tests and 12 additional SAN boundary/entry-path tests; include real v0.2.1 upgrade checker.
+- No Fault Injection feature in this maintenance release.
+
+## v0.2.1 — Reliability & Validation Hardening (2026-12-06)
+
+- AS-01: validate stored object and pinned CA artifacts before idempotent replay.
+- AS-02: preserve signed external CSR Subject values during renewal, retaining public-request normalization.
+- AS-03/05/06/07: strict booleans, ISO timestamp/UTC range validation, common 32–4096 token bounds.
+- AS-04/10: reserve v2 namespaces in legacy CLI; reject Windows reparse points using lstat, including Python 3.11.
+- AS-08/09: add repository readiness endpoint, export-time revocation metadata (no implicit verification).
+- Preserve API base, SQLite schema 2 and prior immutable certificate objects; no automatic migration or deletion.
+- Add independent-assessment regression suite, new boundary tests, and upgrade check. Windows-only junction test is pending on real Windows.
+
+
+## v0.2.0 — Multi-CA & Certificate Issuance API (2026-12-05)
+
+- Added isolated v2 PKI/service/API, SQLite, direct/intermediate lab modes, multiple issuing CAs, issuance and renewal of DUT/peer certificate sets, external CSR, PEM/DER ZIP, role/SAN/validity options.
+- Added scoped bearer authentication, explicit Leaf-only key export, immutable generations, idempotency, and lab-local revocation.
+- Preserved legacy core, CLI, and regression tests. Separate v2 CLI/server launchers and repository.
+- Added actual TLS mutual authentication interoperability test, API/concurrency/storage/negative tests, and v2 usage documentation.
+- Local Linux/Python 3.13 results are documented; Windows and GitHub CI require verification after upload. Not production CA, not a full peer simulator.
+
 ## v0.1.0 — public-source candidate (2026-11-07)
 
 - Extracted and generalized X.509 certificate workflows into a standalone Python package.

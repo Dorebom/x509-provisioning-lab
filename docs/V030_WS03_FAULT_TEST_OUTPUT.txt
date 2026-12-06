@@ -1,0 +1,29 @@
+test_01_all_advanced_profiles_both_sides_formats_nonmutation (test_fault_advanced.AdvancedFaultTests.test_01_all_advanced_profiles_both_sides_formats_nonmutation) ... ok
+test_02_expired_root_exact_windows_and_trust_direction (test_fault_advanced.AdvancedFaultTests.test_02_expired_root_exact_windows_and_trust_direction) ... ok
+test_03_expired_root_openssl_isolates_expiry (test_fault_advanced.AdvancedFaultTests.test_03_expired_root_openssl_isolates_expiry) ... ok
+test_04_signature_only_one_der_bit_no_resign (test_fault_advanced.AdvancedFaultTests.test_04_signature_only_one_der_bit_no_resign) ... ok
+test_05_issuer_not_ca_only_bc_conflict (test_fault_advanced.AdvancedFaultTests.test_05_issuer_not_ca_only_bc_conflict) ... ok
+test_06_pathlen_full_chain_and_openssl (test_fault_advanced.AdvancedFaultTests.test_06_pathlen_full_chain_and_openssl) ... ok
+test_07_unknown_critical_exactly_one_extension (test_fault_advanced.AdvancedFaultTests.test_07_unknown_critical_exactly_one_extension) ... ok
+test_08_mixed_key_export_uses_exact_generation (test_fault_advanced.AdvancedFaultTests.test_08_mixed_key_export_uses_exact_generation) ... ok
+test_09_mixed_intermediate_new_ca_generation (test_fault_advanced.AdvancedFaultTests.test_09_mixed_intermediate_new_ca_generation) ... ok
+test_10_same_key_and_same_issuer_rejected (test_fault_advanced.AdvancedFaultTests.test_10_same_key_and_same_issuer_rejected) ... ok
+test_11_direct_mode_supported_and_ca_fault_rejected (test_fault_advanced.AdvancedFaultTests.test_11_direct_mode_supported_and_ca_fault_rejected) ... ok
+test_12_external_csr_spki_preserved_and_no_key_available (test_fault_advanced.AdvancedFaultTests.test_12_external_csr_spki_preserved_and_no_key_available) ... ok
+test_13_inspector_rejects_advanced_fault_erasure (test_fault_advanced.AdvancedFaultTests.test_13_inspector_rejects_advanced_fault_erasure) ... ok
+test_14_inspector_rejects_wrong_trust_metadata_and_non_target_change (test_fault_advanced.AdvancedFaultTests.test_14_inspector_rejects_wrong_trust_metadata_and_non_target_change) ... ok
+test_15_inspector_rejects_subca_order_and_replacement_key_plan (test_fault_advanced.AdvancedFaultTests.test_15_inspector_rejects_subca_order_and_replacement_key_plan) ... ok
+test_16_ca_unlock_only_for_profiles_requiring_signing (test_fault_advanced.AdvancedFaultTests.test_16_ca_unlock_only_for_profiles_requiring_signing) ... ok
+test_17_replacement_loss_replay_and_key_export (test_fault_advanced.AdvancedFaultTests.test_17_replacement_loss_replay_and_key_export) ... ok
+test_18_advanced_inspector_rejects_alternate_signature_mutation (test_fault_advanced.AdvancedFaultTests.test_18_advanced_inspector_rejects_alternate_signature_mutation) ... ok
+test_19_revoked_replacement_issuer_rejected_new_run (test_fault_advanced.AdvancedFaultTests.test_19_revoked_replacement_issuer_rejected_new_run) ... ok
+test_20_file_faults_remain_distinct_from_signature_fault (test_fault_advanced.AdvancedFaultTests.test_20_file_faults_remain_distinct_from_signature_fault) ... ok
+test_21_expired_root_offset_extremes (test_fault_advanced.AdvancedFaultTests.test_21_expired_root_offset_extremes) ... ok
+test_22_advanced_replay_immutable_and_new_runs_distinct (test_fault_advanced.AdvancedFaultTests.test_22_advanced_replay_immutable_and_new_runs_distinct) ... ok
+test_23_advanced_fixed_fault_rejects_arbitrary_overrides (test_fault_advanced.AdvancedFaultTests.test_23_advanced_fixed_fault_rejects_arbitrary_overrides) ... ok
+test_24_direct_mode_expired_root_openssl_and_reverse_control (test_fault_advanced.AdvancedFaultTests.test_24_direct_mode_expired_root_openssl_and_reverse_control) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 4.257s
+
+OK

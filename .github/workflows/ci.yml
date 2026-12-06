@@ -11,12 +11,35 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Locate OpenSSL CLI (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Git for Windows on hosted runners normally supplies OpenSSL 3.
+          if (-not (Get-Command openssl -ErrorAction SilentlyContinue)) {
+            $candidate = Join-Path $env:ProgramFiles 'Git\usr\bin'
+            if (-not (Test-Path (Join-Path $candidate 'openssl.exe'))) {
+              throw 'OpenSSL CLI missing: install OpenSSL 3 before G02 verification'
+            }
+            Add-Content -Path $env:GITHUB_PATH -Value $candidate
+          }
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      - name: Run local regression tests
-        run: python run_tests.py
+      - name: Run integration and regression tests (strict skip gate)
+        shell: pwsh
+        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-ws05')
+      - name: Upload matrix job evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: x509lab-ws05-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: |
+            ${{ runner.temp }}/x509lab-ws05/*.txt
+            ${{ runner.temp }}/x509lab-ws05/integration-ci.json
+          if-no-files-found: warn

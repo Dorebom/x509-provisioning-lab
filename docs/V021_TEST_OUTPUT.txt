@@ -1,0 +1,107 @@
+test_A01_independent_openssl_validation (test_assessment_v021.Assessment.test_A01_independent_openssl_validation) ... DUT normal 0 /tmp/x509-independent-lmvd2gn6/a/leaf.cert.pem: OK
+Peer normal 0 /tmp/x509-independent-lmvd2gn6/b/leaf.cert.pem: OK
+wrong root 2 O=X509 Provisioning Lab - Test Certificates Only, CN=ca-b / error 20 at 1 depth lookup: unable to get local issuer certificate / error /tmp/x509-independent-lmvd2gn6/b/leaf.cert.pem: verification failed
+wrong intermediate 2 CN=peer / error 20 at 0 depth lookup: unable to get local issuer certificate / error /tmp/x509-independent-lmvd2gn6/b/leaf.cert.pem: verification failed
+missing intermediate 2 CN=peer / error 20 at 0 depth lookup: unable to get local issuer certificate / error /tmp/x509-independent-lmvd2gn6/b/leaf.cert.pem: verification failed
+wrong hostname 2 CN=peer / error 62 at 0 depth lookup: hostname mismatch / error /tmp/x509-independent-lmvd2gn6/b/leaf.cert.pem: verification failed
+wrong EKU 2 CN=dut / error 26 at 0 depth lookup: unsuitable certificate purpose / error /tmp/x509-independent-lmvd2gn6/a/leaf.cert.pem: verification failed
+ok
+test_A02_cross_lab_authorization_and_admin_actions (test_assessment_v021.Assessment.test_A02_cross_lab_authorization_and_admin_actions) ... ok
+test_A03_key_export_isolated_and_no_cache (test_assessment_v021.Assessment.test_A03_key_export_isolated_and_no_cache) ... ok
+test_A04_bad_csr_ca_extension_rejected (test_assessment_v021.Assessment.test_A04_bad_csr_ca_extension_rejected) ... ok
+test_A05_concurrent_distinct_idempotency_keys_same_subject (test_assessment_v021.Assessment.test_A05_concurrent_distinct_idempotency_keys_same_subject) ... ok
+test_A06_generation_pin_after_rotation (test_assessment_v021.Assessment.test_A06_generation_pin_after_rotation) ... ok
+test_A07_crash_after_file_publication_before_commit (test_assessment_v021.Assessment.test_A07_crash_after_file_publication_before_commit) ... ok
+test_A08_idempotency_replay_after_file_loss (test_assessment_v021.Assessment.test_A08_idempotency_replay_after_file_loss) ... verify after loss 409 {'status': 'FAIL', 'test_only': True, 'reason_code': 'ARTIFACT_CORRUPT', 'detail': 'Missing or unexpected artifact'} replay 409
+ok
+test_A09_external_csr_renewal_preserves_subject (test_assessment_v021.Assessment.test_A09_external_csr_renewal_preserves_subject) ... external CSR O with spaces: ' Lab ' renew 201 None
+ok
+test_A10_non_boolean_private_export_rejected (test_assessment_v021.Assessment.test_A10_non_boolean_private_export_rejected) ... string bool private export 422 key present: False
+ok
+test_A11_non_iso_time_rejected (test_assessment_v021.Assessment.test_A11_non_iso_time_rejected) ... numeric string verify 422
+ok
+test_A12_out_of_range_time_returns_4xx (test_assessment_v021.Assessment.test_A12_out_of_range_time_returns_4xx) ... out of range verify 422 {'status': 'FAIL', 'test_only': True, 'reason_code': 'INVALID_REQUEST', 'detail': 'Request does not match the API schema'}
+ok
+test_A13_readiness_reports_repository_loss (test_assessment_v021.Assessment.test_A13_readiness_reports_repository_loss) ... ok
+test_A14_long_token_configuration_rejected (test_assessment_v021.Assessment.test_A14_long_token_configuration_rejected) ... ok
+test_A15_revoked_export_metadata (test_assessment_v021.Assessment.test_A15_revoked_export_metadata) ... revoked export manifest ISSUED 2026-12-05T22:30:49Z
+ok
+test_A16_legacy_cli_cannot_modify_v2_repository (test_assessment_v021.Assessment.test_A16_legacy_cli_cannot_modify_v2_repository) ... legacy CLI v2 path exit 2
+ok
+test_A17_intermediate_wrong_constraints (test_assessment_v021.Assessment.test_A17_intermediate_wrong_constraints) ... ok
+test_A18_untrusted_time_is_fail_closed (test_assessment_v021.Assessment.test_A18_untrusted_time_is_fail_closed) ... ok
+test_H01_replay_hash_mismatch_no_new_generation (test_hardening.Hardening.test_H01_replay_hash_mismatch_no_new_generation) ... ok
+test_H02_replay_pinned_ancestor_and_root (test_hardening.Hardening.test_H02_replay_pinned_ancestor_and_root) ... ok
+test_H03_replay_root_hash_conflict (test_hardening.Hardening.test_H03_replay_root_hash_conflict) ... ok
+test_H04_external_der_renew_exact_cn_o_ou_and_mismatch (test_hardening.Hardening.test_H04_external_der_renew_exact_cn_o_ou_and_mismatch) ... ok
+test_H05_boolean_strict_all_fields (test_hardening.Hardening.test_H05_boolean_strict_all_fields) ... ok
+test_H06_time_contract_all_models (test_hardening.Hardening.test_H06_time_contract_all_models) ... ok
+test_H07_token_bounds_and_chars (test_hardening.Hardening.test_H07_token_bounds_and_chars) ... ok
+test_H08_ready_orphan_missing_file_and_restore (test_hardening.Hardening.test_H08_ready_orphan_missing_file_and_restore) ... ok
+test_H09_export_issuer_revocation_metadata_and_snapshot (test_hardening.Hardening.test_H09_export_issuer_revocation_metadata_and_snapshot) ... ok
+test_H10_reserved_relative_absolute_and_case (test_hardening.Hardening.test_H10_reserved_relative_absolute_and_case) ... ok
+test_H11_reparse_fallback_without_is_junction (test_hardening.Hardening.test_H11_reparse_fallback_without_is_junction) ... ok
+test_H12_real_windows_junction_rejected (test_hardening.Hardening.test_H12_real_windows_junction_rejected) ... skipped 'Windows-only real junction test'
+test_T01_direct_mode (test_v2.V2Tests.test_T01_direct_mode) ... ok
+test_T02_T03_root_and_two_intermediates (test_v2.V2Tests.test_T02_T03_root_and_two_intermediates) ... ok
+test_T04_wrong_ca_password_and_direct_root (test_v2.V2Tests.test_T04_wrong_ca_password_and_direct_root) ... ok
+test_T05_dut_peer (test_v2.V2Tests.test_T05_dut_peer) ... ok
+test_T06_root_locked (test_v2.V2Tests.test_T06_root_locked) ... ok
+test_T07_external_csr_pem_der (test_v2.V2Tests.test_T07_external_csr_pem_der) ... ok
+test_T08_missing_swapped_chain_and_future (test_v2.V2Tests.test_T08_missing_swapped_chain_and_future) ... ok
+test_T09_api_pair_and_bundle (test_v2.V2Tests.test_T09_api_pair_and_bundle) ... ok
+test_T10_auth_scope_invalid_input (test_v2.V2Tests.test_T10_auth_scope_invalid_input) ... ok
+test_T11_idempotent_and_concurrent (test_v2.V2Tests.test_T11_idempotent_and_concurrent) ... ok
+test_T12_export_permissions_and_der (test_v2.V2Tests.test_T12_export_permissions_and_der) ... ok
+test_T13_validity_seconds_and_clamp (test_v2.V2Tests.test_T13_validity_seconds_and_clamp) ... ok
+test_T14_renew_dut_peer_and_reuse (test_v2.V2Tests.test_T14_renew_dut_peer_and_reuse) ... ok
+test_T15_issuer_rotation (test_v2.V2Tests.test_T15_issuer_rotation) ... ok
+test_T16_revoke_leaf_and_issuer (test_v2.V2Tests.test_T16_revoke_leaf_and_issuer) ... ok
+test_T17_corruption_and_database_missing (test_v2.V2Tests.test_T17_corruption_and_database_missing) ... ok
+test_T18_bad_csr_signature_key_mismatch (test_v2.V2Tests.test_T18_bad_csr_signature_key_mismatch) ... ok
+test_T19_paths_and_no_secret_export (test_v2.V2Tests.test_T19_paths_and_no_secret_export) ... ok
+test_T20_openapi_docs_and_cli (test_v2.V2Tests.test_T20_openapi_docs_and_cli) ... ok
+test_T21_real_mtls (test_v2.V2Tests.test_T21_real_mtls) ... ok
+test_T22_restart_and_orphan (test_v2.V2Tests.test_T22_restart_and_orphan) ... ok
+test_T23_legacy_storage_isolation (test_v2.V2Tests.test_T23_legacy_storage_isolation) ... ok
+test_extra_bad_roles_and_time_untrusted (test_v2.V2Tests.test_extra_bad_roles_and_time_untrusted) ... ok
+test_extra_failed_write_rollback (test_v2.V2Tests.test_extra_failed_write_rollback) ... ok
+test_extra_real_http_server_cli_and_bind_policy (test_v2.V2Tests.test_extra_real_http_server_cli_and_bind_policy) ... ok
+test_extra_reject_invalid_subject_and_date (test_v2.V2Tests.test_extra_reject_invalid_subject_and_date) ... ok
+test_01_ca_key_encrypted_and_constraints (test_x509lab.CertificateWorkflowTests.test_01_ca_key_encrypted_and_constraints) ... ok
+test_02_subject_creates_encrypted_key_and_valid_csr (test_x509lab.CertificateWorkflowTests.test_02_subject_creates_encrypted_key_and_valid_csr) ... ok
+test_03_full_issue_provision_and_verify (test_x509lab.CertificateWorkflowTests.test_03_full_issue_provision_and_verify) ... ok
+test_04_check_key_matches_csr (test_x509lab.CertificateWorkflowTests.test_04_check_key_matches_csr) ... ok
+test_05_wrong_key_password_rejected (test_x509lab.CertificateWorkflowTests.test_05_wrong_key_password_rejected) ... ok
+test_06_wrong_issuer_password_rejected (test_x509lab.CertificateWorkflowTests.test_06_wrong_issuer_password_rejected) ... ok
+test_07_weak_password_rejected_before_file_created (test_x509lab.CertificateWorkflowTests.test_07_weak_password_rejected_before_file_created) ... ok
+test_08_duplicate_ca_and_cert_no_overwrite (test_x509lab.CertificateWorkflowTests.test_08_duplicate_ca_and_cert_no_overwrite) ... ok
+test_09_invalid_subject_id_no_traversal (test_x509lab.CertificateWorkflowTests.test_09_invalid_subject_id_no_traversal) ... ok
+test_10_expired_leaf_rejected (test_x509lab.CertificateWorkflowTests.test_10_expired_leaf_rejected) ... ok
+test_11_not_yet_valid_leaf_rejected (test_x509lab.CertificateWorkflowTests.test_11_not_yet_valid_leaf_rejected) ... ok
+test_12_key_certificate_mismatch_rejected (test_x509lab.CertificateWorkflowTests.test_12_key_certificate_mismatch_rejected) ... ok
+test_13_corrupt_key_rejected (test_x509lab.CertificateWorkflowTests.test_13_corrupt_key_rejected) ... ok
+test_14_missing_key_rejected (test_x509lab.CertificateWorkflowTests.test_14_missing_key_rejected) ... ok
+test_15_wrong_root_installed_rejected (test_x509lab.CertificateWorkflowTests.test_15_wrong_root_installed_rejected) ... ok
+test_16_forged_leaf_signature_rejected (test_x509lab.CertificateWorkflowTests.test_16_forged_leaf_signature_rejected) ... ok
+test_17_csr_subject_switch_rejected (test_x509lab.CertificateWorkflowTests.test_17_csr_subject_switch_rejected) ... ok
+test_18_revocation_denies_target_but_not_other (test_x509lab.CertificateWorkflowTests.test_18_revocation_denies_target_but_not_other) ... ok
+test_19_duplicate_revocation_denied (test_x509lab.CertificateWorkflowTests.test_19_duplicate_revocation_denied) ... ok
+test_20_partial_provisioning_rejected (test_x509lab.CertificateWorkflowTests.test_20_partial_provisioning_rejected) ... ok
+test_21_untrusted_clock_rejected (test_x509lab.CertificateWorkflowTests.test_21_untrusted_clock_rejected) ... ok
+test_22_parse_timestamp_requires_offset (test_x509lab.CertificateWorkflowTests.test_22_parse_timestamp_requires_offset) ... ok
+test_23_demo_three_unique_public_keys (test_x509lab.CertificateWorkflowTests.test_23_demo_three_unique_public_keys) ... ok
+test_24_public_receipts_no_private_material (test_x509lab.CertificateWorkflowTests.test_24_public_receipts_no_private_material) ... ok
+test_25_symlink_key_rejected (test_x509lab.CertificateWorkflowTests.test_25_symlink_key_rejected) ... ok
+test_26_reject_outside_root_and_path_traversal (test_x509lab.CertificateWorkflowTests.test_26_reject_outside_root_and_path_traversal) ... ok
+test_27_default_root_is_inside_artifacts (test_x509lab.CertificateWorkflowTests.test_27_default_root_is_inside_artifacts) ... ok
+test_28_cli_demo_and_negative_verify_exit_codes (test_x509lab.CertificateWorkflowTests.test_28_cli_demo_and_negative_verify_exit_codes) ... ok
+test_29_cli_wrong_passphrase_fails_closed (test_x509lab.CertificateWorkflowTests.test_29_cli_wrong_passphrase_fails_closed) ... ok
+test_30_no_secret_bytes_in_cli_json (test_x509lab.CertificateWorkflowTests.test_30_no_secret_bytes_in_cli_json) ... ok
+test_31_subject_identity_aliases_supported (test_x509lab.CertificateWorkflowTests.test_31_subject_identity_aliases_supported) ... ok
+test_32_cli_outside_path_does_not_prompt (test_x509lab.CertificateWorkflowTests.test_32_cli_outside_path_does_not_prompt) ... ok
+
+----------------------------------------------------------------------
+Ran 88 tests in 17.780s
+
+OK (skipped=1)

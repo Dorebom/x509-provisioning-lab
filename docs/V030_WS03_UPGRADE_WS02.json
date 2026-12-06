@@ -1,0 +1,1 @@
+{"status": "PASS", "source_generator": "0.3.0-ws02", "target_generator": "0.3.0-ws03", "old_runs_replayed_and_inspected": 18, "old_key_plans_reassembled": 36, "old_planned_scenario_generated": true, "old_normal_db_and_files_unchanged": true, "old_fault_rows_and_files_unchanged": true, "schema_migration_required": false, "normal_schema": 2, "fault_schema": 1}

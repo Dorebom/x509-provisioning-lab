@@ -20,11 +20,15 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT_NAME = "x509-provisioning-lab"
-VERSION = "0.1.0"
+VERSION = "0.2.2"  # runtime/API version; update at WS-06
+TARGET_RELEASE = "0.3.0"
+WORK_PACKAGE = "WS05_FIX02"
+PACKAGE_STEM = f"{ROOT_NAME}_v{TARGET_RELEASE}_{WORK_PACKAGE}"
 TOP_LEVEL = {
     ".gitignore", "README.md", "README_ja.md", "LICENSE", "SECURITY.md",
     "CONTRIBUTING.md", "GITHUB_SETUP.md", "RELEASE_NOTES.md",
     "pyproject.toml", "requirements.txt", "run_tests.py", "run_x509lab.py",
+    "run_server.py", "run_x509lab_v2.py", "run_tests_v2.py",
 }
 SOURCE_DIRS = {"src", "tests", "scripts", "docs", ".github"}
 ALLOWED_SUFFIX = {".py", ".md", ".toml", ".txt", ".ps1", ".yml", ".yaml", ".json"}
@@ -48,11 +52,13 @@ def collect() -> list[tuple[str, bytes]]:
         rel = f.relative_to(BASE)
         if any(part in SKIP_PARTS for part in rel.parts):
             continue
-        if f.is_symlink() or getattr(f, "is_junction", lambda: False)():
+        if f.is_symlink() or getattr(f.lstat(), "st_file_attributes", 0) & 0x400:
             raise ValueError(f"SYMLINK_IN_SOURCE: {rel}")
         if not f.is_file():
             continue
         name = rel.as_posix()
+        if name == "MANIFEST.sha256":
+            continue  # regenerated from current source at packaging time
         if name == "artifacts/README.md":
             pass
         elif len(rel.parts) == 1 and name in TOP_LEVEL:
@@ -90,12 +96,12 @@ def package(out_dir: Path) -> dict:
     entries = collect()
     manifest = "".join(f"{digest(data)}  {name}\n" for name, data in entries).encode()
     entries.append(("MANIFEST.sha256", manifest))
-    output = out_dir / f"{ROOT_NAME}_v{VERSION}_PUBLIC.zip"
+    output = out_dir / f"{PACKAGE_STEM}_SOURCE.zip"
     tmp = output.with_suffix(".zip.tmp")
     try:
         with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for name, data in entries:
-                info = zipfile.ZipInfo(f"{ROOT_NAME}/{name}", date_time=(2026, 11, 7, 0, 0, 0))
+                info = zipfile.ZipInfo(f"{ROOT_NAME}/{name}", date_time=(2026, 12, 6, 0, 0, 2))
                 info.create_system = 3
                 info.external_attr = (stat.S_IFREG | 0o644) << 16
                 archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
@@ -114,9 +120,11 @@ def package(out_dir: Path) -> dict:
         "runtime_artifacts_included": False,
         "private_keys_included": False,
         "usage": "TEST_ONLY",
-        "review_status": "PUBLIC_RELEASE_CANDIDATE",
+        "review_status": "INTERMEDIATE_WORK_PACKAGE",
+        "target_release": TARGET_RELEASE,
+        "work_package": WORK_PACKAGE,
     }
-    receipt_path = out_dir / f"{ROOT_NAME}_v{VERSION}_PUBLIC_RECEIPT.json"
+    receipt_path = out_dir / f"{PACKAGE_STEM}_SOURCE_RECEIPT.json"
     receipt_path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return {"archive": str(output), "receipt": str(receipt_path), **receipt}
 

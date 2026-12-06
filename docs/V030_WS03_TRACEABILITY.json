@@ -1,0 +1,78 @@
+{
+  "status": "PASS",
+  "work_package": "WS-03",
+  "base_archive_sha256": "42a522e5b8b3bf28f5daccf5ca557f719c05198b28457e91117e4b40b400202b",
+  "base_manifest_entries": 87,
+  "catalog_total": 24,
+  "advanced_profiles": 6,
+  "advanced_mode_side_format_combinations": 28,
+  "normal_source_unchanged": true,
+  "normal_test_unchanged": true,
+  "previous_test_changes": {
+    "tests/test_fault_catalog.py": "implementation status: 18 -> 24",
+    "tests/test_fault_generator.py": "test_19: planned rejection -> actual generation and reinspection"
+  },
+  "environment": {
+    "python": "3.13.5",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cryptography": "46.0.4",
+    "openssl_ssl": "OpenSSL 3.5.5 27 Jan 2026",
+    "openssl_cli": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+    "sqlite": "3.46.1"
+  },
+  "tests": {
+    "previous_total": 197,
+    "new_total": 24,
+    "pass": 219,
+    "fail": 0,
+    "skip": 2,
+    "actual_old_v021": true
+  },
+  "upgrade_ws02": {
+    "status": "PASS",
+    "source_generator": "0.3.0-ws02",
+    "target_generator": "0.3.0-ws03",
+    "old_runs_replayed_and_inspected": 18,
+    "old_key_plans_reassembled": 36,
+    "old_planned_scenario_generated": true,
+    "old_normal_db_and_files_unchanged": true,
+    "old_fault_rows_and_files_unchanged": true,
+    "schema_migration_required": false,
+    "normal_schema": 2,
+    "fault_schema": 1
+  },
+  "changed_or_added_files_before_manifest_and_traceability": [
+    "README.md",
+    "README_ja.md",
+    "RELEASE_NOTES.md",
+    "docs/V030_WS03_FAULT_TEST_OUTPUT.txt",
+    "docs/V030_WS03_TEST_OUTPUT.txt",
+    "docs/V030_WS03_UPGRADE_WS02.json",
+    "docs/V030_WS03_ja.md",
+    "scripts/check_upgrade_ws03.py",
+    "scripts/package_source.py",
+    "src/x509_provisioning_lab/fault/__init__.py",
+    "src/x509_provisioning_lab/fault/catalog.py",
+    "src/x509_provisioning_lab/fault/generator.py",
+    "src/x509_provisioning_lab/fault/inspector.py",
+    "src/x509_provisioning_lab/fault/service.py",
+    "src/x509_provisioning_lab/fault/snapshot.py",
+    "src/x509_provisioning_lab/fault/store.py",
+    "tests/test_fault_advanced.py",
+    "tests/test_fault_catalog.py",
+    "tests/test_fault_generator.py"
+  ],
+  "source_requirements": [
+    "08_Work_Packages_and_Release_Gates.md WS-03",
+    "03_Fault_Catalog.md",
+    "04_Fixture_Generation.md",
+    "07_Verification_and_Test_Plan.md FT04/08/11/12/14/15"
+  ],
+  "unverified": [
+    "Windows real Junction tests",
+    "Python 3.11",
+    "GitHub CI",
+    "actual DUT",
+    "public fault API/CLI and export adapters (WS-04)"
+  ]
+}

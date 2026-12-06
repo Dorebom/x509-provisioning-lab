@@ -1,0 +1,107 @@
+{
+  "work_package": "WS-05",
+  "status": "LOCAL_PASS_G02_PENDING_CI",
+  "baseline": {
+    "archive": "x509-provisioning-lab_v0.3.0_WS04_SOURCE.zip",
+    "sha256": "79826199da49484da1f5b00ae7444a6e7f9d1a169dca472b3cae77ec5b76d551",
+    "manifest_entries": 105
+  },
+  "design_sha256": "7449f87b541914da10f6e03ea4555402f2d1eb33f3b46248c66c402a9327aad9",
+  "unchanged_product_files": 28,
+  "unchanged_existing_test_files": 12,
+  "new_test_methods": 9,
+  "tests": {
+    "total": 263,
+    "pass": 261,
+    "fail": 0,
+    "skip": 2,
+    "actual_old_source": "v0.2.1",
+    "seconds": 68.791
+  },
+  "environment": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.13.5",
+    "openssl": "OpenSSL 3.5.5 27 Jan 2026",
+    "openssl_cli": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+    "sqlite": "3.46.1",
+    "cryptography": "46.0.4",
+    "fastapi": "0.128.2",
+    "pydantic": "2.13.5",
+    "uvicorn": "0.48.0",
+    "httpx": "0.28.1"
+  },
+  "ci_matrix": {
+    "os": [
+      "ubuntu-latest",
+      "windows-latest"
+    ],
+    "python": [
+      "3.11",
+      "3.13"
+    ],
+    "remote_runs": "NOT_EXECUTED",
+    "windows_junction": "NOT_EXECUTED"
+  },
+  "runtime_version": "0.2.2",
+  "generator_version": "0.3.0-ws03",
+  "normal_schema": 2,
+  "fault_schema": 1,
+  "product_file_sha256": {
+    "src/x509_provisioning_lab/core.py": "02c6dd313a4e979114d37633379b1e69892fd542015a25e7a45802b64bb926cf",
+    "src/x509_provisioning_lab/cli.py": "c150ce3e3f5ce74016f898a1b6cc846d72b5139ecf6c2496693786216fe9f355",
+    "src/x509_provisioning_lab/__main__.py": "79ee6f134c5c5193377cf9b189cbdcc3e2095e49ba9cec310114441c15a917c4",
+    "src/x509_provisioning_lab/__init__.py": "01a3575e5015ede0c345ce99c2e474631527d817ad628ca0d0885f159db67187",
+    "src/x509_provisioning_lab/paths.py": "3c488dfdf07972fd73992e7819897963880eae15387466538dbc30c65846b7e8",
+    "src/x509_provisioning_lab/fault/snapshot.py": "68cf6b195dd6890eaa47f8463e65a71fcf59fa546226f798046fa4a214b81c72",
+    "src/x509_provisioning_lab/fault/api.py": "cd379933483e3e5fb31f4f684f35f105647be2ef7327a5ffc3fb0a687d849990",
+    "src/x509_provisioning_lab/fault/source.py": "7ff664f6b334b0ee18630d31f9cbb1495f6fe94440946b7755fdb5be03f0805a",
+    "src/x509_provisioning_lab/fault/cli.py": "1578b01eaef9570aae360120c51f91fd3e5a9602058585a5a85b61adbb56b8aa",
+    "src/x509_provisioning_lab/fault/models.py": "0bb870bb021dcc47450af8f6b9901e9ebc7bc48b33464b1b3c223b9a8a9ec130",
+    "src/x509_provisioning_lab/fault/bundle.py": "bffb9e1cf32dd3ecf0430bfc920a7fdaa1eb295cc7f5c90cfabd40fb3e968e71",
+    "src/x509_provisioning_lab/fault/service.py": "2f0debddb4e40dc11f678506865562cddb4f9fecebd18719a6323d6fa972a5a4",
+    "src/x509_provisioning_lab/fault/__init__.py": "ec33e934da2e0d6849a05a0d1631368462358ccff7cb088794cb93435f7ddec8",
+    "src/x509_provisioning_lab/fault/scope.py": "b8e31ac00e5dd1346b875ee6403f28faa626d813a67a8203f341ecdfda7c7c26",
+    "src/x509_provisioning_lab/fault/inspector.py": "183fd531615b23186ad0f802e52050f806ce5191e42f086649ebcd180cd27021",
+    "src/x509_provisioning_lab/fault/generator.py": "7af059c328bf65da354a58fc07fd7aaa14d06840303f95de13aa92867a5d7d5a",
+    "src/x509_provisioning_lab/fault/store.py": "ccb711d4b328dd62bac3b073732fd57b27c765a266c1a6adc1e2f63d3422e8ad",
+    "src/x509_provisioning_lab/fault/gateway.py": "502a52175ed22180b8977f9eb00328c2ba1833b510980da75dd0f4901845c2b7",
+    "src/x509_provisioning_lab/fault/catalog.py": "eece99f673efb4299751337dacf03b1cf5b8252cb64594b129849f8a5d09fd4b",
+    "src/x509_provisioning_lab/v2/api.py": "59f4f71044d2fa546e1ad50a55c7b05b7bfedab8dac46f64d9ab94a371c3d8dc",
+    "src/x509_provisioning_lab/v2/launcher.py": "69aca17266a7f2e75d56efa8c1c48f11c4f6030b83a7f657fc97439e2511c1fc",
+    "src/x509_provisioning_lab/v2/models.py": "2e60a6efb6593b6529755627b57b281805377d6512b156ebf300f6c4834b9746",
+    "src/x509_provisioning_lab/v2/pki.py": "f1c6475f0d5dd743c09d958c01c10cf9e2c958b69e4396a1bda98be637c840ac",
+    "src/x509_provisioning_lab/v2/service.py": "f870469e02256f112f91019e3d799973321890ef2169f72180184ea90fe5729d",
+    "src/x509_provisioning_lab/v2/__init__.py": "25c55461afa07f2be64e9f661e64641a7fc9590dba2814be745c02ae23864b1a",
+    "src/x509_provisioning_lab/v2/errors.py": "ff541a0e20361414b1d6c91f760e8e6fad2772171491dc619f8c90672f6454f0",
+    "src/x509_provisioning_lab/v2/san_profile.py": "41d6457d87307ec3d0f35fad724cd60ce02c2ff9042a1882fe099752ae08bf71",
+    "src/x509_provisioning_lab/v2/store.py": "2555c6d30751f2dcfe88672980d6fa43ddc29f4496e34282d13afdfe419fb517"
+  },
+  "existing_test_sha256": {
+    "tests/test_fault_advanced.py": "ed346807fa6c756a72fda68fe3b574f650c6620db80f897e61838cc3ecaebe28",
+    "tests/test_reassessment_v022.py": "66daede66c6727c515d95baf0d2226cdc15f687e9a5b24b939e40b427cb3403a",
+    "tests/test_ws00.py": "d0cf962ba5af31552c993dbe122bd100398f5d6ab39d26adc4be6ba80bca9100",
+    "tests/test_fault_catalog.py": "1ea5a2f104cc7168888f97731f885d8ebbb2c94434766aa67a82e903063a6b85",
+    "tests/test_san_profile.py": "0033f2621d68b957609be3d1773ba0c210408cc0dcf576eb79b2cd435133065f",
+    "tests/test_hardening.py": "95323317c6fdcfeae2af1f803bae90d061c5b65b268294c10ed471c76b1ae979",
+    "tests/test_fault_generator.py": "20436b2ef1ff019231574ddedc631c06691a396db12ffa2c3ddd3377fa53270c",
+    "tests/test_assessment_v021.py": "2137fda6a7c783ff6253a1843cc70193602881e60321bd6c04eddb5bd98f61c8",
+    "tests/test_v2.py": "d9abf37e4feb1626d369f8a136029f54d51b295fd12560dab59214ac60e2d2cd",
+    "tests/test_fault_api.py": "d2d8f7e728f282a4d1933e924ecf5fa13d7984670fbe8c76f81edd8ecc09853c",
+    "tests/test_fault_store.py": "c281a2b5f2772971c5ed81109021c74a9fdb59c6a4259709895ef156e8c47eeb",
+    "tests/test_x509lab.py": "67866f1a2be8bc00d0d5836f858c5459c719c5b7b07b6c6915cdc009105c2413"
+  },
+  "observations": {
+    "wrong_ku": "Native TLS 1.3 accepted keyAgreement-only; explicit digitalSignature-required policy rejects; not a DUT measurement.",
+    "six_parallel": "Four initial FAULT_BUSY responses in local full suite; retries with same key converge to one committed run and one generation audit."
+  },
+  "upgrade_checks": {
+    "v020": "PASS",
+    "v021": "PASS",
+    "v021_san": "PASS",
+    "v022": "PASS",
+    "ws02": "PASS",
+    "ws03": "PASS",
+    "ws04": "PASS"
+  },
+  "release_gate": "HOLD pending CI and WS-06 independent assessment"
+}

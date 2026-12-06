@@ -10,7 +10,7 @@
 
 **Suggested visibility:** Public, after manual review of all tracked files.
 
-**Suggested release tag:** `v0.1.0`
+**Suggested release tag:** `v0.2.2`
 
 ## Pre-publication steps
 

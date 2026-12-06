@@ -1,0 +1,134 @@
+{
+  "repository": "Dorebom/x509-provisioning-lab",
+  "commit": "9fa8661d6f0360adda41e5e3e61b2dd98233f07c",
+  "retrieval": "GitHub connector + byte-verified reconstruction (not git clone)",
+  "file_count": 25,
+  "all_match": true,
+  "files": {
+    ".github/workflows/ci.yml": {
+      "expected_blob_sha": "aae46e032e85644523e6ee8233954c7694b08129",
+      "actual_blob_sha": "aae46e032e85644523e6ee8233954c7694b08129",
+      "match": true
+    },
+    ".gitignore": {
+      "expected_blob_sha": "6ffcabc7f865ea26d454325b8cb9279c6728e68e",
+      "actual_blob_sha": "6ffcabc7f865ea26d454325b8cb9279c6728e68e",
+      "match": true
+    },
+    "CONTRIBUTING.md": {
+      "expected_blob_sha": "fa10a57b27d11daf1286eda1b2959c578e21daeb",
+      "actual_blob_sha": "fa10a57b27d11daf1286eda1b2959c578e21daeb",
+      "match": true
+    },
+    "GITHUB_SETUP.md": {
+      "expected_blob_sha": "25f952c0fef7a9f6864b38201b6adc5f28a2f007",
+      "actual_blob_sha": "25f952c0fef7a9f6864b38201b6adc5f28a2f007",
+      "match": true
+    },
+    "LICENSE": {
+      "expected_blob_sha": "7d3ab8fb06f41434d2a341c36e68dcdf0a5adfbd",
+      "actual_blob_sha": "7d3ab8fb06f41434d2a341c36e68dcdf0a5adfbd",
+      "match": true
+    },
+    "MANIFEST.sha256": {
+      "expected_blob_sha": "2eba5f701265728128568eb415377364e92a68c5",
+      "actual_blob_sha": "2eba5f701265728128568eb415377364e92a68c5",
+      "match": true
+    },
+    "README.md": {
+      "expected_blob_sha": "3221647d851a8858a3cf5704009e19412a1e46e7",
+      "actual_blob_sha": "3221647d851a8858a3cf5704009e19412a1e46e7",
+      "match": true
+    },
+    "README_ja.md": {
+      "expected_blob_sha": "e0705a411b7dfa5d24d343655fd20a03853fa18a",
+      "actual_blob_sha": "e0705a411b7dfa5d24d343655fd20a03853fa18a",
+      "match": true
+    },
+    "RELEASE_NOTES.md": {
+      "expected_blob_sha": "75d1c5082c065fe1eb39b4d2a41011b789f589ca",
+      "actual_blob_sha": "75d1c5082c065fe1eb39b4d2a41011b789f589ca",
+      "match": true
+    },
+    "SECURITY.md": {
+      "expected_blob_sha": "063697c58e40d98f065178e5c8da6a635bc97e08",
+      "actual_blob_sha": "063697c58e40d98f065178e5c8da6a635bc97e08",
+      "match": true
+    },
+    "artifacts/README.md": {
+      "expected_blob_sha": "646f7bbab1e79498b3196f65ee756971832cbb2d",
+      "actual_blob_sha": "646f7bbab1e79498b3196f65ee756971832cbb2d",
+      "match": true
+    },
+    "docs/ARCHITECTURE.md": {
+      "expected_blob_sha": "78f7a28283fd8d74cb5a3633cc6b9fc5974ee2d4",
+      "actual_blob_sha": "78f7a28283fd8d74cb5a3633cc6b9fc5974ee2d4",
+      "match": true
+    },
+    "docs/COMMAND_REFERENCE.md": {
+      "expected_blob_sha": "3eb1ce5c6f254bdbc828a8a94d061b2efca99415",
+      "actual_blob_sha": "3eb1ce5c6f254bdbc828a8a94d061b2efca99415",
+      "match": true
+    },
+    "pyproject.toml": {
+      "expected_blob_sha": "ecaea519729b9e411f12b941982b7c52ad9e337a",
+      "actual_blob_sha": "ecaea519729b9e411f12b941982b7c52ad9e337a",
+      "match": true
+    },
+    "requirements.txt": {
+      "expected_blob_sha": "c011dd5d074245a5d49692b0d7044fd80d8a855f",
+      "actual_blob_sha": "c011dd5d074245a5d49692b0d7044fd80d8a855f",
+      "match": true
+    },
+    "run_tests.py": {
+      "expected_blob_sha": "11c37e4f626f0005f733dbc6145c0d7a1d09c246",
+      "actual_blob_sha": "11c37e4f626f0005f733dbc6145c0d7a1d09c246",
+      "match": true
+    },
+    "run_x509lab.py": {
+      "expected_blob_sha": "c5122ace29df43c8818ef2d70c05fdddea2873a0",
+      "actual_blob_sha": "c5122ace29df43c8818ef2d70c05fdddea2873a0",
+      "match": true
+    },
+    "scripts/package_source.py": {
+      "expected_blob_sha": "97a4828ebbbff8e78b6821bf5827227d26c3c555",
+      "actual_blob_sha": "97a4828ebbbff8e78b6821bf5827227d26c3c555",
+      "match": true
+    },
+    "scripts/verify_archive.py": {
+      "expected_blob_sha": "88fd60a2632ff309a403ace7856e498fc4c91560",
+      "actual_blob_sha": "88fd60a2632ff309a403ace7856e498fc4c91560",
+      "match": true
+    },
+    "scripts/windows_demo.ps1": {
+      "expected_blob_sha": "595015c9ef414faa34ce3da8dfcecf516b36ffdc",
+      "actual_blob_sha": "595015c9ef414faa34ce3da8dfcecf516b36ffdc",
+      "match": true
+    },
+    "src/x509_provisioning_lab/__init__.py": {
+      "expected_blob_sha": "cca49766478f65c46997c5b53d8926a206e9fa3a",
+      "actual_blob_sha": "cca49766478f65c46997c5b53d8926a206e9fa3a",
+      "match": true
+    },
+    "src/x509_provisioning_lab/__main__.py": {
+      "expected_blob_sha": "13be635566e79adccc98892cc67a44e636908b35",
+      "actual_blob_sha": "13be635566e79adccc98892cc67a44e636908b35",
+      "match": true
+    },
+    "src/x509_provisioning_lab/cli.py": {
+      "expected_blob_sha": "99f5d0f814eba7a3dde5d8c70361b32f443b220a",
+      "actual_blob_sha": "99f5d0f814eba7a3dde5d8c70361b32f443b220a",
+      "match": true
+    },
+    "src/x509_provisioning_lab/core.py": {
+      "expected_blob_sha": "e44c81dd6e7c2fdbd31287b637077a3ca0b901e3",
+      "actual_blob_sha": "e44c81dd6e7c2fdbd31287b637077a3ca0b901e3",
+      "match": true
+    },
+    "tests/test_x509lab.py": {
+      "expected_blob_sha": "176382aa9bd04c4475522e245f33d812ceba86da",
+      "actual_blob_sha": "176382aa9bd04c4475522e245f33d812ceba86da",
+      "match": true
+    }
+  }
+}
