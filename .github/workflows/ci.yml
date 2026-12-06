@@ -33,15 +33,15 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Run integration and regression tests (strict skip gate)
         shell: pwsh
-        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-ws06-rc1')
+        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-ws06-rc2')
       - name: Upload matrix job evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: x509lab-ws06-rc1-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: x509lab-ws06-rc2-${{ matrix.os }}-py${{ matrix.python-version }}
           path: |
-            ${{ runner.temp }}/x509lab-ws06-rc1/*.txt
-            ${{ runner.temp }}/x509lab-ws06-rc1/integration-ci.json
+            ${{ runner.temp }}/x509lab-ws06-rc2/*.txt
+            ${{ runner.temp }}/x509lab-ws06-rc2/integration-ci.json
           if-no-files-found: error
 
   reproducible-release:
@@ -54,7 +54,7 @@ jobs:
           python-version: '3.13'
       - uses: actions/download-artifact@v4
         with:
-          pattern: x509lab-ws06-rc1-*
+          pattern: x509lab-ws06-rc2-*
           path: ${{ runner.temp }}/matrix-evidence
       - name: Compare canonical ZIP bytes across all four environments
         run: python scripts/check_release_matrix.py "${{ runner.temp }}/matrix-evidence"

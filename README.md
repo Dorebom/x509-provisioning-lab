@@ -1,8 +1,8 @@
 # X.509 Provisioning Lab
 
-## v0.3.0 release candidate RC1 (WS-06)
+## v0.3.0 release candidate RC2 (WS-06)
 
-Runtime, both CLIs, OpenAPI and `/api/v1/health` now report 0.3.0. The 24 certificate fault profiles are opt-in (`X509LAB_ENABLE_FAULTS=1`); normal schema 2 and fault schema 1 are unchanged. See [release candidate guide](docs/V030_WS06_ja.md), [normal API](docs/V2_API.md), [fault API and CLI](docs/V030_WS04_ja.md), [normal quickstart](docs/V2_QUICKSTART_ja.md). The preceding WS-05 FIX02 passed G02 on all four GitHub runners. RC1 is not approved for final publication until independent assessment and the candidate CI matrix are reviewed. Archive bytes are deterministic for identical source bytes: checkout conversion disabled by `.gitattributes`, UTF-8 POSIX path ordering, fixed metadata, ZIP_STORED. Runtime fixture ZIPs are not covered by this source reproducibility promise. Use only in isolated test environments. The following milestones are historical.
+Runtime, both CLIs, OpenAPI and `/api/v1/health` now report 0.3.0. The 24 certificate fault profiles are opt-in (`X509LAB_ENABLE_FAULTS=1`); normal schema 2 and fault schema 1 are unchanged. See [release candidate guide](docs/V030_WS06_ja.md), [normal API](docs/V2_API.md), [fault API and CLI](docs/V030_WS04_ja.md), [normal quickstart](docs/V2_QUICKSTART_ja.md). The preceding WS-05 FIX02 passed G02 on all four GitHub runners. RC1 passed the four-runner CI and reproducibility gate but a post-merge review identified unvalidated bytes outside ZIP members. RC2 requires exact canonical reserialization of the validated archive snapshot. RC2 is not approved for final publication until independent assessment and the RC2 CI matrix are reviewed. See [RC2 hardening and verification](docs/V030_WS06_RC2_ja.md). Archive bytes are deterministic for identical source bytes: checkout conversion disabled by `.gitattributes`, UTF-8 POSIX path ordering, fixed metadata, ZIP_STORED. Runtime fixture ZIPs are not covered by this source reproducibility promise. Use only in isolated test environments. The following milestones are historical.
 
 
 ## v0.3.0 development — WS-05 FIX02

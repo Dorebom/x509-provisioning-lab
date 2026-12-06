@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import struct
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,78 @@ import package_source as pkg
 import verify_archive as verifier
 import check_release_matrix as matrix
 class ReleaseTests(unittest.TestCase):
+    def _archive_bytes(self, directory):
+        result = pkg.package(Path(directory))
+        return (Path(directory) / result['archive']).read_bytes()
+
+    def _reject_noncanonical_bytes(self, directory, raw):
+        path = Path(directory) / 'modified.zip'
+        path.write_bytes(raw)
+        # Prove the mutation retains readable members and valid manifest.
+        self.assertEqual(verifier.verify(path)['status'], 'PASS')
+        with self.assertRaisesRegex(ValueError, '^NONCANONICAL_ZIP_BYTES$'):
+            verifier.verify(path, canonical=True)
+
+    def test_rc2_rejects_prepended_bytes(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw = self._archive_bytes(d)
+            self._reject_noncanonical_bytes(d, b'non-member prefix fixture\x00' + raw)
+
+    def test_rc2_rejects_appended_bytes(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw = self._archive_bytes(d)
+            self._reject_noncanonical_bytes(d, raw + b'non-member suffix fixture\x00')
+
+    def test_rc2_rejects_gap_before_central_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw = self._archive_bytes(d)
+            with zipfile.ZipFile(Path(d) / f'{pkg.PACKAGE_STEM}_SOURCE.zip') as z:
+                offset = z.start_dir
+            gap = b'non-member gap fixture'
+            mutated = bytearray(raw[:offset] + gap + raw[offset:])
+            # Update EOCD central-directory offset so member parsing still
+            # succeeds; the gap itself is outside all member data.
+            self.assertEqual(mutated[-22:-18], b'PK\x05\x06')
+            struct.pack_into('<I', mutated, len(mutated) - 6, offset + len(gap))
+            self._reject_noncanonical_bytes(d, mutated)
+
+    def test_rc2_rejects_local_header_metadata_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            mutated = bytearray(self._archive_bytes(d))
+            self.assertEqual(mutated[:4], b'PK\x03\x04')
+            # Change local DOS time only, leaving central metadata untouched.
+            mutated[10] ^= 1
+            self._reject_noncanonical_bytes(d, mutated)
+
+    def test_rc2_rejects_central_unchecked_metadata_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            mutated = bytearray(self._archive_bytes(d))
+            with zipfile.ZipFile(Path(d) / f'{pkg.PACKAGE_STEM}_SOURCE.zip') as z:
+                offset = z.start_dir
+            self.assertEqual(mutated[offset:offset+4], b'PK\x01\x02')
+            # Central internal file attributes were not checked by RC1.
+            mutated[offset+36] ^= 1
+            self._reject_noncanonical_bytes(d, mutated)
+
+    def test_rc2_verifies_and_hashes_one_snapshot(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw = self._archive_bytes(d)
+            path = Path(d) / f'{pkg.PACKAGE_STEM}_SOURCE.zip'
+            with patch.object(Path, 'read_bytes', side_effect=[raw, b'different bytes']) as read:
+                result = verifier.verify(path, canonical=True)
+            self.assertEqual(read.call_count, 1)
+            self.assertEqual(result['zip_sha256'], pkg.digest(raw))
+
+    def test_rc2_cli_rejects_wrapped_archive(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw = self._archive_bytes(d)
+            path = Path(d) / 'wrapped.zip'
+            path.write_bytes(b'prefix' + raw + b'suffix')
+            result = subprocess.run([sys.executable, str(ROOT/'scripts'/'verify_archive.py'),
+                                     str(path), '--canonical'], capture_output=True, check=False, timeout=30)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(json.loads(result.stdout), {'status':'FAIL','reason':'NONCANONICAL_ZIP_BYTES'})
+
     def test_canonical_order_and_zip_metadata(self):
         with tempfile.TemporaryDirectory() as d:
             result=pkg.package(Path(d));path=Path(d)/result['archive'];v=verifier.verify(path,canonical=True)
@@ -64,9 +137,14 @@ class ReleaseTests(unittest.TestCase):
             base=Path(d)
             for (os,py),folder in matrix.EXPECTED.items():
                 dir=base/folder;dir.mkdir()
-                r={'work_package':'WS-06','revision':'RC1','status':'PASS','errors':[],'require_real_symlinks':True,'python':py+'.1','platform':'Windows-11' if os.startswith('windows') else 'Linux-test','tests':{'total':276,'skipped':[] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},'link_checks':dict.fromkeys(matrix.LINKS,'file_symlink'),'checks':{k:{'exit_code':0} for k in ('openssl','tests','package','archive-validation')},'archive_identity':{'archive':'x509-provisioning-lab_v0.3.0_RC1_SOURCE.zip','archive_bytes':1000000,'file_count':123,'version':'0.3.0','archive_format':'canonical-stored-v1','review_status':'RELEASE_CANDIDATE','archive_sha256':'a'*64,'manifest_sha256':'b'*64}}
+                r={'work_package':'WS-06','revision':'RC2','status':'PASS','errors':[],'require_real_symlinks':True,'python':py+'.1','platform':'Windows-11' if os.startswith('windows') else 'Linux-test','tests':{'total':283,'skipped':[] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},'link_checks':dict.fromkeys(matrix.LINKS,'file_symlink'),'checks':{k:{'exit_code':0} for k in ('openssl','tests','package','archive-validation')},'archive_identity':{'archive':'x509-provisioning-lab_v0.3.0_RC2_SOURCE.zip','archive_bytes':1000000,'file_count':123,'version':'0.3.0','archive_format':'canonical-stored-v1','review_status':'RELEASE_CANDIDATE','archive_sha256':'a'*64,'manifest_sha256':'b'*64}}
                 path=dir/'integration-ci.json';path.write_text(json.dumps(r),encoding='utf-8')
             self.assertEqual(matrix.check(base)['jobs'],4)
+            r['revision']='RC1';path.write_text(json.dumps(r),encoding='utf-8')
+            with self.assertRaisesRegex(ValueError,'Invalid job evidence'):matrix.check(base)
+            r['revision']='RC2';r['tests']['total']=276;path.write_text(json.dumps(r),encoding='utf-8')
+            with self.assertRaisesRegex(ValueError,'Test evidence incomplete'):matrix.check(base)
+            r['tests']['total']=283
             r['archive_identity']['archive_sha256']='c'*64;path.write_text(json.dumps(r),encoding='utf-8')
             with self.assertRaisesRegex(ValueError,'mismatch'):matrix.check(base)
             del r['archive_identity']['archive_sha256'];path.write_text(json.dumps(r),encoding='utf-8')

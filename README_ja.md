@@ -1,8 +1,8 @@
 # X.509 Provisioning Lab — 日本語ガイド
 
-## v0.3.0 リリース候補 RC1（WS-06）
+## v0.3.0 リリース候補 RC2（WS-06）
 
-ランタイム・CLI・OpenAPI・healthを0.3.0に更新。24種類の異常生成を明示的に有効化して使用（既定無効）。正常DB Schema 2、Fault DB Schema 1を維持。[リリース候補ガイド](docs/V030_WS06_ja.md)、[正常系クイックスタート](docs/V2_QUICKSTART_ja.md)、[異常系API/CLI操作](docs/V030_WS04_ja.md)。WS-05 FIX02のG02は4環境CIで合格。RC1の最終承認は独立Assessmentおよび新候補のCIを確認して行う。ソースZIPは改行変換禁止、UTF-8順序、固定メタデータ、非圧縮で生成。以下は過去の工程記録。
+ランタイム・CLI・OpenAPI・healthを0.3.0に更新。24種類の異常生成を明示的に有効化して使用（既定無効）。正常DB Schema 2、Fault DB Schema 1を維持。[リリース候補ガイド](docs/V030_WS06_ja.md)、[正常系クイックスタート](docs/V2_QUICKSTART_ja.md)、[異常系API/CLI操作](docs/V030_WS04_ja.md)。WS-05 FIX02のG02は4環境CIで合格。RC1は4環境CIと再現性検証に合格したが、マージ後レビューでZIPメンバー外バイトの検証漏れが判明。RC2では検証済みスナップショットを正規再構築し、全バイト一致を必須とする。[RC2修正・検証ガイド](docs/V030_WS06_RC2_ja.md)。RC2の最終承認は独立AssessmentおよびRC2のCIを確認して行う。ソースZIPは改行変換禁止、UTF-8順序、固定メタデータ、非圧縮で生成。以下は過去の工程記録。
 
 
 ## v0.3.0 開発途中成果物 — WS-05 FIX02

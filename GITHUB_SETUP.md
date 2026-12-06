@@ -10,7 +10,9 @@
 
 **Suggested visibility:** Public, after manual review of all tracked files.
 
-**Suggested release tag:** `v0.2.2`
+**Suggested candidate tag:** `v0.3.0-rc2` (optional, pre-release only)
+
+**Final release tag:** `v0.3.0` (after RC2 gates and final-publication approval)
 
 ## Pre-publication steps
 
@@ -19,4 +21,4 @@
 3. Review the `SECURITY.md` contact channel and enable private vulnerability reporting if appropriate.
 4. Run tests and confirm that tracked files exclude `artifacts/` runtime credentials.
 5. Upload the *contents* of the extracted repository root, not the outer generated-secret directory or the original internal delivery archive.
-6. Run GitHub Actions and create a source release from a clean commit.
+6. Run GitHub Actions on the RC2 commit, review all four test jobs and the reproducible-release job, and obtain independent assessment. Publish only after approval. See [RC2 guide](docs/V030_WS06_RC2_ja.md).

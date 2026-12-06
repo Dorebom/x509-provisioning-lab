@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.3.0 RC2 — Canonical Archive Verification Hardening (2026-12-06)
+
+- Address the post-merge PR #1 review: reject non-member bytes and noncanonical local/central metadata using exact byte comparison against canonical reserialization.
+- Verify and hash a single immutable input snapshot. Preserve legacy noncanonical verification and the canonical-stored-v1 format.
+- Share the deterministic serializer between packaging and verification; retain runtime version 0.3.0 and database schemas.
+- Add seven regression tests (283 cumulative) and revision-specific CI gates; RC2 is a release candidate pending new CI and final approval. [RC2 guide](docs/V030_WS06_RC2_ja.md).
+
 ## v0.3.0 RC1 — WS-06 (2026-12-06)
 
 - Runtime version 0.3.0; retain generator version 0.3.0-ws03 for historical Run compatibility.

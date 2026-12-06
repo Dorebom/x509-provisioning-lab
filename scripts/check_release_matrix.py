@@ -3,21 +3,21 @@ import json
 import re
 import sys
 from pathlib import Path
-EXPECTED={(os,py):f'x509lab-ws06-rc1-{os}-py{py}' for os in ('ubuntu-latest','windows-latest') for py in ('3.11','3.13')}
+EXPECTED={(os,py):f'x509lab-ws06-rc2-{os}-py{py}' for os in ('ubuntu-latest','windows-latest') for py in ('3.11','3.13')}
 LINKS={'test_symlink_and_hardlink_refused','test_T19_paths_and_no_secret_export','test_25_symlink_key_rejected'}
 JUNCTIONS={'test_windows_fault_junction_reserved','test_H12_real_windows_junction_rejected'}
 def check(base):
     identities=[]
     for (os,py),folder in EXPECTED.items():
         r=json.loads((base/folder/'integration-ci.json').read_text(encoding='utf-8'))
-        if not (r['work_package']=='WS-06' and r['revision']=='RC1' and r['status']=='PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py+'.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
+        if not (r['work_package']=='WS-06' and r['revision']=='RC2' and r['status']=='PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py+'.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
             raise ValueError('Invalid job evidence: '+folder)
-        if not (r['tests']['total']>=276 and set(r['tests']['skipped'])==(set() if os.startswith('windows') else JUNCTIONS) and r['link_checks']==dict.fromkeys(LINKS,'file_symlink') and all(r['checks'][k]['exit_code']==0 for k in ('openssl','tests','package','archive-validation'))):
+        if not (r['tests']['total']>=283 and set(r['tests']['skipped'])==(set() if os.startswith('windows') else JUNCTIONS) and r['link_checks']==dict.fromkeys(LINKS,'file_symlink') and all(r['checks'][k]['exit_code']==0 for k in ('openssl','tests','package','archive-validation'))):
             raise ValueError('Test evidence incomplete: '+folder)
         a=r['archive_identity']
         required={'archive','archive_bytes','archive_sha256','manifest_sha256','file_count','archive_format','version','review_status'}
         if (set(a)!=required or a['version']!='0.3.0' or a['archive_format']!='canonical-stored-v1' or a['review_status']!='RELEASE_CANDIDATE'
-                or a['archive']!='x509-provisioning-lab_v0.3.0_RC1_SOURCE.zip'
+                or a['archive']!='x509-provisioning-lab_v0.3.0_RC2_SOURCE.zip'
                 or any(not isinstance(a[k],str) or not re.fullmatch(r'[0-9a-f]{64}',a[k]) for k in ('archive_sha256','manifest_sha256'))
                 or type(a['archive_bytes']) is not int or a['archive_bytes']<=0
                 or type(a['file_count']) is not int or a['file_count']<119):

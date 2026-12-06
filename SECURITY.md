@@ -26,7 +26,7 @@ The CA signing private key and subject private keys currently reside on the same
 
 - `artifacts/` contains encrypted private keys and should never enter version control or a GitHub upload.
 - The `.gitignore` excludes generated artifacts, but .gitignore alone does **not** protect against `git add -f`, manual ZIP creation or accidental file placement elsewhere.
-- Use `python scripts/package_source.py`, which applies a source-file allowlist and scans for credential-like content.
+- Use `python scripts/package_source.py`, which applies a source-file allowlist and scans for credential-like content. Verify a candidate with `python scripts/verify_archive.py PATH_TO_ZIP --canonical` (RC2): canonical reserialization must match the complete input bytes, including local headers and archive boundaries. The legacy mode without `--canonical` is not a release gate. This is structural/content integrity, not publisher authentication or a guarantee that all possible secrets are absent; compare a trusted external SHA-256 or signature as well. Only process appropriately sized source archives from trusted origins.
 - Treat passphrases and generated key files as sensitive even though they are intended for testing.
 - Interactive hidden prompts are preferred. Environment-variable secrets are suitable only for isolated throwaway CI fixtures.
 
