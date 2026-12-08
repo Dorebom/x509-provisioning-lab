@@ -37,3 +37,7 @@ Validation checks a pinned, single-root test certificate chain, expected critica
 ## Reporting a security concern
 
 Do not attach live keys, passphrases or private user data to a public issue. Use the repository's private vulnerability reporting feature, when available, or contact the repository maintainer through an appropriate private channel. The maintainer should configure a real contact method before publishing.
+
+## Lifecycle WS-01 development boundary
+
+Disabled by default. `lifecycle_access` is separate from fault and private export. Readiness only over HTTP and CLI; no public lifecycle mutations yet. Local trusted code uses typed metadata and scoped gateway methods; no credential payloads are stored. The SQLite file is not encrypted or tamper-proof against the OS user. Preserve incomplete repositories for manual inspection. No real-device control.

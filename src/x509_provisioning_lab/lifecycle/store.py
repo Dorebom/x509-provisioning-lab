@@ -1,0 +1,268 @@
+"""WS-01 independent metadata repository. Trusted internal callers only.
+
+No certificate issuance, observation, activation or rollback occurs here.
+No Normal/Fault transaction is held while a Lifecycle transaction runs.
+An existing incomplete repository is never recreated. OS user is the boundary.
+"""
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+import sqlite3
+import stat
+from ..v2.errors import LabError, require
+from ..v2.store import canonical, digest, safe_id, check_path, write_file, sync_dir, uid
+from ..v2.pki import now, iso
+from . import SCHEMA
+from .models import Target, Intent, Transition, Attempt, FOUNDATION_EDGES
+
+REPOSITORY_NAME = 'lifecycle-repository'
+DB_NAME = 'lifecycle.sqlite3'
+RESERVED = {'v2-repository','fault-repository','lifecycle-repository','exports'}
+MEMBERS = {DB_NAME, DB_NAME+'-journal', DB_NAME+'-wal', DB_NAME+'-shm'}
+# Declared once for creation and exact schema validation (including indexes and
+# immutability triggers). No migrations until a separately reviewed schema.
+DDL = (
+    """CREATE TABLE deployments(lab TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('leaf','issuer')),logical TEXT NOT NULL,
+        desired_id TEXT,confirmed_id TEXT,candidate_id TEXT,health TEXT NOT NULL CHECK(health IN ('UNINITIALIZED','CONFIRMED','UNKNOWN','BLOCKED')),
+        revision INTEGER NOT NULL CHECK(revision>=0),fence INTEGER NOT NULL CHECK(fence>=0),observed_fp TEXT,observed_at TEXT,
+        PRIMARY KEY(lab,kind,logical))""",
+    """CREATE TABLE policies(lab TEXT NOT NULL,kind TEXT NOT NULL,logical TEXT NOT NULL,threshold_seconds INTEGER CHECK(threshold_seconds BETWEEN 0 AND 315360000),
+        retry_max INTEGER NOT NULL CHECK(retry_max BETWEEN 0 AND 10),retry_delay_seconds INTEGER NOT NULL CHECK(retry_delay_seconds BETWEEN 1 AND 3600),
+        auto_rollback INTEGER NOT NULL CHECK(auto_rollback IN (0,1)),revision INTEGER NOT NULL CHECK(revision>=0),PRIMARY KEY(lab,kind,logical),
+        FOREIGN KEY(lab,kind,logical) REFERENCES deployments(lab,kind,logical))""",
+    """CREATE TABLE operations(op_id TEXT PRIMARY KEY,lab TEXT NOT NULL,kind TEXT NOT NULL,logical TEXT NOT NULL,action TEXT NOT NULL CHECK(action IN ('renew','activate','rollback')),
+        state TEXT NOT NULL CHECK(state IN ('REQUESTING','RETRY_WAIT','STAGED','VALIDATING','APPLYING','CONFIRMING','UNKNOWN','ROLLING_BACK','RECOVERY_REQUIRED','FAILED','SUCCEEDED','ROLLED_BACK')),
+        expected_revision INTEGER NOT NULL CHECK(expected_revision>=0),revision INTEGER NOT NULL CHECK(revision>=0),request_hash TEXT NOT NULL,
+        predecessor_id TEXT,key_source_id TEXT,issuer_object_id TEXT,result_id TEXT,normal_actor TEXT NOT NULL,normal_operation TEXT NOT NULL,normal_idem TEXT NOT NULL UNIQUE,
+        clock_id TEXT,reason TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
+        FOREIGN KEY(lab,kind,logical) REFERENCES deployments(lab,kind,logical),UNIQUE(op_id,lab))""",
+    """CREATE UNIQUE INDEX one_open_operation ON operations(lab,kind,logical) WHERE state NOT IN ('FAILED','SUCCEEDED','ROLLED_BACK')""",
+    """CREATE TABLE idempotency(actor TEXT NOT NULL,lab TEXT NOT NULL,action TEXT NOT NULL,key_hash TEXT NOT NULL,request_hash TEXT NOT NULL,op_id TEXT NOT NULL,
+        PRIMARY KEY(actor,lab,action,key_hash),FOREIGN KEY(op_id,lab) REFERENCES operations(op_id,lab))""",
+    """CREATE TABLE attempts(op_id TEXT NOT NULL REFERENCES operations(op_id),attempt_no INTEGER NOT NULL CHECK(attempt_no>0),stage TEXT NOT NULL,result TEXT NOT NULL,reason TEXT NOT NULL,
+        real_at TEXT NOT NULL,evaluation_at TEXT,public_evidence_sha256 TEXT,PRIMARY KEY(op_id,attempt_no))""",
+    """CREATE TABLE events(seq INTEGER PRIMARY KEY,op_id TEXT,lab TEXT NOT NULL,kind TEXT NOT NULL,logical TEXT NOT NULL,actor TEXT NOT NULL,from_state TEXT,to_state TEXT NOT NULL,reason TEXT NOT NULL,
+        real_at TEXT NOT NULL,evaluation_at TEXT,public_evidence_sha256 TEXT,
+        FOREIGN KEY(lab,kind,logical) REFERENCES deployments(lab,kind,logical),FOREIGN KEY(op_id,lab) REFERENCES operations(op_id,lab))""",
+    "CREATE INDEX events_target ON events(lab,kind,logical,seq)",
+    "CREATE INDEX events_operation ON events(op_id,seq)",
+    "CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'immutable event'); END",
+    "CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'immutable event'); END",
+    "CREATE TRIGGER attempts_no_update BEFORE UPDATE ON attempts BEGIN SELECT RAISE(ABORT,'immutable attempt'); END",
+    "CREATE TRIGGER attempts_no_delete BEFORE DELETE ON attempts BEGIN SELECT RAISE(ABORT,'immutable attempt'); END",
+    "CREATE TRIGGER idem_no_update BEFORE UPDATE ON idempotency BEGIN SELECT RAISE(ABORT,'immutable idempotency'); END",
+    "CREATE TRIGGER idem_no_delete BEFORE DELETE ON idempotency BEGIN SELECT RAISE(ABORT,'immutable idempotency'); END",
+    "CREATE TRIGGER operations_no_delete BEFORE DELETE ON operations BEGIN SELECT RAISE(ABORT,'immutable operation'); END",
+    "CREATE TRIGGER terminal_no_update BEFORE UPDATE ON operations WHEN OLD.state IN ('FAILED','SUCCEEDED','ROLLED_BACK') BEGIN SELECT RAISE(ABORT,'terminal operation'); END",
+)
+
+def _schema(c):
+    return {tuple(row) for row in c.execute("SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL")}
+
+with sqlite3.connect(':memory:') as _reference:
+    for _sql in DDL: _reference.execute(_sql)
+    EXPECTED_SCHEMA = _schema(_reference)
+_reference.close()
+
+@dataclass(frozen=True)
+class LifecycleLimits:
+    targets_per_lab: int = 1000
+    operations_per_lab: int = 10000
+    attempts_per_operation: int = 32
+    transitions_per_operation: int = 64
+    def __post_init__(self):
+        require(all(type(v) is int and v>0 for v in vars(self).values()),'INVALID_LIFECYCLE_CONFIG','Positive integer limits required')
+
+
+def _guard(path):
+    return check_path(path)
+
+
+def _regular(path):
+    s = _guard(path).lstat()
+    require(stat.S_ISREG(s.st_mode) and s.st_nlink == 1,'LC_NOT_READY','Expected independent regular file',503)
+
+
+def _key_hash(key):
+    require(type(key) is str and 1<=len(key)<=128 and key.isascii() and all(33<=ord(c)<=126 for c in key),
+            'INVALID_IDEMPOTENCY_KEY','Expected 1..128 printable non-space ASCII characters',422)
+    return digest(key.encode('ascii'))
+
+
+def _dict(row):
+    require(row is not None,'NOT_FOUND','Lifecycle object not found',404)
+    return dict(row)
+
+
+class LifecycleStore:
+    def __init__(self, artifacts, limits=None):
+        self.artifacts = _guard(artifacts)
+        require(self.artifacts.is_dir(),'LC_NOT_READY','Expected real artifacts directory',503)
+        require(not any(p.name.casefold().rstrip(' .') in RESERVED for p in (self.artifacts,*self.artifacts.parents)),
+                'UNSAFE_PATH','Lifecycle repository cannot be nested in a reserved repository')
+        self.base = _guard(self.artifacts / REPOSITORY_NAME)
+        self.db = self.base / DB_NAME
+        self.limits = limits if limits is not None else LifecycleLimits()
+        require(isinstance(self.limits,LifecycleLimits),'INVALID_LIFECYCLE_CONFIG','Invalid lifecycle limits')
+        try:
+            self.base.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        else:
+            write_file(self.db,b'')
+            with self._connect(create=True) as c:
+                c.execute('BEGIN IMMEDIATE')
+                for sql in DDL: c.execute(sql)
+                c.execute(f'PRAGMA user_version={SCHEMA}')
+                c.commit()
+            sync_dir(self.base); sync_dir(self.artifacts)
+        self.check_integrity()
+
+    def _layout(self):
+        _guard(self.base)
+        require(self.base.is_dir(),'LC_NOT_READY','Lifecycle repository missing',503)
+        require({p.name for p in self.base.iterdir()}<=MEMBERS,'LC_NOT_READY','Unexpected lifecycle repository member; preserve for inspection',503)
+        _regular(self.db)
+        for suffix in ('-journal','-wal','-shm'):
+            p=_guard(Path(str(self.db)+suffix))
+            if p.exists(): _regular(p)
+
+    @contextmanager
+    def _connect(self,create=False):
+        c=None
+        try:
+            self._layout()
+            c=sqlite3.connect(self.db.as_uri()+'?mode=rw',uri=True,timeout=30,isolation_level=None)
+            c.row_factory=sqlite3.Row
+            c.execute('PRAGMA foreign_keys=ON');c.execute('PRAGMA synchronous=FULL');c.execute('PRAGMA busy_timeout=30000')
+            # Never allow schema or attached databases supplied by a caller.
+            c.execute('PRAGMA trusted_schema=OFF')
+            if not create:
+                require(c.execute('PRAGMA user_version').fetchone()[0]==SCHEMA and _schema(c)==EXPECTED_SCHEMA,
+                        'LC_NOT_READY','Lifecycle schema mismatch',503)
+            yield c
+        except (OSError,sqlite3.Error) as exc:
+            raise LabError('LC_NOT_READY','Lifecycle repository unavailable; preserve for inspection',503) from exc
+        finally:
+            if c is not None: c.close()
+
+    @contextmanager
+    def _transaction(self,write=False):
+        with self._connect() as c:
+            c.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+            try:
+                yield c
+                c.commit()
+            except BaseException:
+                if c.in_transaction:c.rollback()
+                raise
+
+    def check_integrity(self):
+        with self._transaction(write=True) as c:
+            require([r[0] for r in c.execute('PRAGMA quick_check')]==['ok'] and not c.execute('PRAGMA foreign_key_check').fetchone(),
+                    'LC_NOT_READY','Lifecycle SQLite integrity failure',503)
+            # WS-01 never assigns an applied certificate or issues one. Validate
+            # basic journal invariants so incomplete metadata fails closed.
+            missing=c.execute("""SELECT 1 FROM operations o WHERE NOT EXISTS(SELECT 1 FROM idempotency i WHERE i.op_id=o.op_id AND i.lab=o.lab)
+                OR NOT EXISTS(SELECT 1 FROM events e WHERE e.op_id=o.op_id AND e.lab=o.lab AND e.kind=o.kind AND e.logical=o.logical AND e.to_state=o.state AND e.seq=(SELECT max(seq) FROM events WHERE op_id=o.op_id))""").fetchone()
+            require(missing is None,'LC_NOT_READY','Incomplete operation journal',503)
+            missing=c.execute("""SELECT 1 FROM deployments d WHERE NOT EXISTS(SELECT 1 FROM policies p WHERE p.lab=d.lab AND p.kind=d.kind AND p.logical=d.logical)
+                OR NOT EXISTS(SELECT 1 FROM events e WHERE e.lab=d.lab AND e.kind=d.kind AND e.logical=d.logical AND e.op_id IS NULL AND e.reason='CREATED')""").fetchone()
+            require(missing is None,'LC_NOT_READY','Incomplete target journal',503)
+            require(not c.execute("SELECT 1 FROM deployments WHERE desired_id IS NOT NULL OR confirmed_id IS NOT NULL OR candidate_id IS NOT NULL OR observed_fp IS NOT NULL OR observed_at IS NOT NULL OR health='CONFIRMED' OR fence<>0").fetchone(),
+                    'LC_NOT_READY','WS-01 cannot contain applied certificates',503)
+            require(not c.execute("SELECT 1 FROM operations WHERE result_id IS NOT NULL OR state NOT IN ('REQUESTING','RETRY_WAIT','UNKNOWN','RECOVERY_REQUIRED','FAILED')").fetchone(),
+                    'LC_NOT_READY','Unexpected execution state in WS-01',503)
+            require(not c.execute("SELECT 1 FROM events e JOIN operations o ON e.op_id=o.op_id WHERE e.lab<>o.lab OR e.kind<>o.kind OR e.logical<>o.logical").fetchone(),
+                    'LC_NOT_READY','Event target mismatch',503)
+            require(not c.execute("SELECT 1 FROM idempotency i JOIN operations o ON i.op_id=o.op_id WHERE i.lab<>o.lab OR i.actor<>o.normal_actor OR i.action<>o.action").fetchone(),
+                    'LC_NOT_READY','Idempotency target mismatch',503)
+        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS01','execution_available':False}
+
+    def _event(self,c,target,actor,to_state,reason,*,op_id=None,from_state=None,evaluation_at=None,evidence=None):
+        c.execute('INSERT INTO events(op_id,lab,kind,logical,actor,from_state,to_state,reason,real_at,evaluation_at,public_evidence_sha256) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                  (op_id,*target.key(),actor,from_state,to_state,reason,iso(now()),evaluation_at,evidence))
+
+    def _target(self,c,target):
+        return _dict(c.execute('SELECT * FROM deployments WHERE lab=? AND kind=? AND logical=?',target.key()).fetchone())
+
+    def _op(self,c,lab,op_id):
+        return _dict(c.execute('SELECT * FROM operations WHERE lab=? AND op_id=?',(lab,op_id)).fetchone())
+
+    def create_target(self,target:Target,actor):
+        require(isinstance(target,Target),'INVALID_REQUEST','Expected Target',422);safe_id(actor)
+        with self._transaction(write=True) as c:
+            require(not c.execute('SELECT 1 FROM deployments WHERE lab=? AND kind=? AND logical=?',target.key()).fetchone(),'LC_CONFLICT','Target exists',409)
+            require(c.execute('SELECT count(*) FROM deployments WHERE lab=?',(target.lab,)).fetchone()[0]<self.limits.targets_per_lab,'LC_QUOTA','Target limit reached',409)
+            c.execute("INSERT INTO deployments(lab,kind,logical,health,revision,fence) VALUES(?,?,?,'UNINITIALIZED',0,0)",target.key())
+            c.execute('INSERT INTO policies VALUES(?,?,?,NULL,3,5,0,0)',target.key())
+            self._event(c,target,actor,'UNINITIALIZED','CREATED')
+            return self._target(c,target)
+
+    def get_target(self,target:Target):
+        with self._transaction() as c:return self._target(c,target)
+
+    def begin_intent(self,target:Target,actor,intent:Intent,idem):
+        """Journal primitive for future orchestration, not a public renewal API.
+
+        Caller must validate real Normal references and pinned request hash in
+        later WS. Does not perform or authorize external side effects.
+        """
+        require(isinstance(target,Target) and isinstance(intent,Intent),'INVALID_REQUEST','Expected typed intent',422);safe_id(actor)
+        kh=_key_hash(idem)
+        bound=digest(canonical({'target':target.model_dump(),'intent':intent.model_dump()}))
+        with self._transaction(write=True) as c:
+            old=c.execute('SELECT * FROM idempotency WHERE actor=? AND lab=? AND action=? AND key_hash=?',(actor,target.lab,intent.action,kh)).fetchone()
+            if old:
+                require(old['request_hash']==bound,'LC_CONFLICT','Idempotency request differs',409)
+                return self._op(c,target.lab,old['op_id'])
+            d=self._target(c,target)
+            require(d['revision']==intent.expected_revision and d['health'] not in ('UNKNOWN','BLOCKED'),'LC_CONFLICT','Target revision or state conflict',409)
+            require(not c.execute("SELECT 1 FROM operations WHERE lab=? AND kind=? AND logical=? AND state NOT IN ('FAILED','SUCCEEDED','ROLLED_BACK')",target.key()).fetchone(),'LC_CONFLICT','Target has open operation',409)
+            require(c.execute('SELECT count(*) FROM operations WHERE lab=?',(target.lab,)).fetchone()[0]<self.limits.operations_per_lab,'LC_QUOTA','Operation limit reached',409)
+            op=uid('lcop');at=iso(now())
+            c.execute("""INSERT INTO operations(op_id,lab,kind,logical,action,state,expected_revision,revision,request_hash,predecessor_id,key_source_id,issuer_object_id,normal_actor,normal_operation,normal_idem,clock_id,reason,created_at,updated_at)
+                VALUES(?,?,?,?,?,'REQUESTING',?,0,?,?,?,?,?,?,?,?, 'REQUESTED',?,?)""",(op,*target.key(),intent.action,intent.expected_revision,intent.request_hash,intent.predecessor_id,intent.key_source_id,intent.issuer_object_id,actor,'lifecycle-'+intent.action,op,intent.clock_id,at,at))
+            c.execute('INSERT INTO idempotency VALUES(?,?,?,?,?,?)',(actor,target.lab,intent.action,kh,bound,op))
+            c.execute('UPDATE deployments SET revision=revision+1 WHERE lab=? AND kind=? AND logical=? AND revision=?',(*target.key(),intent.expected_revision))
+            self._event(c,target,actor,'REQUESTING','REQUESTED',op_id=op)
+            return self._op(c,target.lab,op)
+
+    def operation(self,lab,op_id):
+        safe_id(lab)
+        with self._transaction() as c:return self._op(c,lab,op_id)
+
+    def transition(self,lab,op_id,actor,change:Transition):
+        """Only pre-effect failure/retry/unknown edges are enabled in WS-01."""
+        safe_id(lab);safe_id(actor);require(isinstance(change,Transition),'INVALID_REQUEST','Expected typed transition',422)
+        with self._transaction(write=True) as c:
+            op=self._op(c,lab,op_id);target=Target(lab=lab,kind=op['kind'],logical=op['logical'])
+            require(op['revision']==change.expected_op_revision,'LC_CONFLICT','Operation revision conflict',409)
+            require(op['revision']<self.limits.transitions_per_operation,'LC_QUOTA','Transition limit reached',409)
+            require(FOUNDATION_EDGES.get((op['state'],change.state))==change.reason,'LC_CONFLICT','Transition not enabled in foundation',409)
+            if change.state in ('UNKNOWN','RECOVERY_REQUIRED'):
+                c.execute('UPDATE deployments SET health=?,revision=revision+1 WHERE lab=? AND kind=? AND logical=?',('UNKNOWN' if change.state=='UNKNOWN' else 'BLOCKED',*target.key()))
+            c.execute('UPDATE operations SET state=?,reason=?,revision=revision+1,updated_at=? WHERE op_id=? AND revision=?',(change.state,change.reason,iso(now()),op_id,change.expected_op_revision))
+            self._event(c,target,actor,change.state,change.reason,op_id=op_id,from_state=op['state'])
+            return self._op(c,lab,op_id)
+
+    def append_attempt(self,lab,op_id,actor,attempt:Attempt):
+        safe_id(lab);safe_id(actor);require(isinstance(attempt,Attempt),'INVALID_REQUEST','Expected typed attempt',422)
+        with self._transaction(write=True) as c:
+            op=self._op(c,lab,op_id);target=Target(lab=lab,kind=op['kind'],logical=op['logical'])
+            require(op['state']=='REQUESTING' and attempt.stage=='REQUESTING' and attempt.result in ('TEMPORARY_FAILURE','FAILED','UNKNOWN'),
+                    'LC_CONFLICT','Attempt stage not enabled in foundation',409)
+            require({'TEMPORARY_FAILURE':'TEMPORARY_FAILURE','FAILED':'FAILED_BEFORE_EFFECT','UNKNOWN':'OUTCOME_UNKNOWN'}[attempt.result]==attempt.reason,'LC_CONFLICT','Attempt result and reason differ',409)
+            n=c.execute('SELECT count(*) FROM attempts WHERE op_id=?',(op_id,)).fetchone()[0]+1
+            require(n<=self.limits.attempts_per_operation,'LC_QUOTA','Attempt limit reached',409)
+            c.execute('INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?)',(op_id,n,attempt.stage,attempt.result,attempt.reason,iso(now()),attempt.evaluation_at,attempt.public_evidence_sha256))
+            self._event(c,target,actor,op['state'],attempt.reason,op_id=op_id,from_state=op['state'],evaluation_at=attempt.evaluation_at,evidence=attempt.public_evidence_sha256)
+            return n
+
+    def events(self,lab,op_id,*,after=0,limit=50):
+        safe_id(lab)
+        require(type(after) is int and after>=0 and type(limit) is int and 1<=limit<=100,'INVALID_REQUEST','Invalid event page',422)
+        with self._transaction() as c:
+            self._op(c,lab,op_id)
+            rows=[dict(r) for r in c.execute('SELECT * FROM events WHERE lab=? AND op_id=? AND seq>? ORDER BY seq LIMIT ?',(lab,op_id,after,limit+1))]
+            return {'items':rows[:limit],'next_after':rows[limit-1]['seq'] if len(rows)>limit else None,'test_only':True}

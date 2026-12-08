@@ -1,4 +1,4 @@
-"""Run G02's platform-local suite with explicit skip policy and source packaging.
+"""Run WS-01's platform-local suite with explicit skip policy and source packaging.
 
 This is a CI evidence producer, not an independent release approval. A Windows
 job must actually exercise both Junction tests. OpenSSL CLI must be version 3+.
@@ -18,6 +18,8 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
+from package_source import VERSION, PACKAGE_STEM, WORK_PACKAGE, REVIEW_STATUS
+MIN_TESTS=320
 ROOT=Path(__file__).resolve().parents[1]
 REQUIRED_JUNCTION=('test_H12_real_windows_junction_rejected','test_windows_fault_junction_reserved')
 
@@ -30,9 +32,9 @@ def main():
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
-    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-06','revision':'FINAL','at':datetime.now(timezone.utc).isoformat(),
+    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-01','revision':'FOUNDATION','at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
-            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['Platform-local CI only; final release requires all four final matrix jobs, independent assessment, and actual old-source upgrade evidence.']}
+            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-01 development verification only; four matrix jobs and independent review are required. This is not publication approval.']}
     errors=[]
     # Timestamp-based pyc caches can survive an overlay extraction of a
     # reproducible ZIP when both mtime and source length match. A fresh cache
@@ -68,11 +70,11 @@ def main():
         ran=re.search(r'^Ran (\d+) tests? in ([\d.]+)s',log,re.M)
         skips=re.findall(r'^(\S+) \([^\n]*\) \.\.\. skipped ',log,re.M)
         result['tests']={'total':int(ran[1]) if ran else None,'seconds':float(ran[2]) if ran else None,'skipped':skips}
-        if rc or not ran or int(ran[1])<285:errors.append('Regression tests failed or expected suite missing')
+        if rc or not ran or int(ran[1])<MIN_TESTS:errors.append('Regression tests failed or expected suite missing')
         # Fallback is a real directory junction exercising the same guard, not
         # evidence that a file symlink was exercised. Report each variant.
         variants=re.findall(r'^WS05 LINK TEST: (\S+) mode=(file_symlink|directory_junction)$',log,re.M)
-        required_links={'test_symlink_and_hardlink_refused','test_T19_paths_and_no_secret_export','test_25_symlink_key_rejected'}
+        required_links={'test_symlink_and_hardlink_refused','test_T19_paths_and_no_secret_export','test_25_symlink_key_rejected','test_lifecycle_real_link'}
         variants=[(name,mode) for name,mode in variants if name in required_links]
         result['link_checks']={name:mode for name,mode in variants}
         if set(result['link_checks'])!=required_links or len(variants)!=len(required_links):
@@ -100,11 +102,11 @@ def main():
                     if rc:errors.append('Source archive verification failed')
                     else:
                         result['archive_identity']={k:receipt[k] for k in ('archive','archive_bytes','archive_sha256','manifest_sha256','file_count','archive_format','version','review_status')}
-                        if (result['archive_identity']['version']!='0.3.0' or
-                            receipt['archive']!='x509-provisioning-lab_v0.3.0_SOURCE.zip' or
-                            receipt.get('work_package')!='WS06_FINAL' or
-                            receipt.get('review_status')!='EXTERNAL_APPROVAL_REQUIRED'):
-                            errors.append('Wrong final release build metadata')
+                        if (result['archive_identity']['version']!=VERSION or
+                            receipt['archive']!=PACKAGE_STEM+'_SOURCE.zip' or
+                            receipt.get('work_package')!=WORK_PACKAGE or
+                            receipt.get('review_status')!=REVIEW_STATUS):
+                            errors.append('Wrong WS-01 development build metadata')
                         import hashlib
                         if hashlib.sha256((ROOT/'MANIFEST.sha256').read_bytes()).hexdigest()!=receipt['manifest_sha256']:
                             errors.append('Committed source manifest differs from generated manifest')

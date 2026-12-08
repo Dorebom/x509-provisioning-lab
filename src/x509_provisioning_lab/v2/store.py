@@ -55,6 +55,8 @@ def sync_dir(path):
 class Store:
     def __init__(self,base):
         self.base=check_path(base);self.db=self.base/'lab.sqlite3';self.objects=self.base/'objects'
+        require(not any(p.name.casefold().rstrip(' .')=='lifecycle-repository' for p in (self.base,*self.base.parents)),
+                'UNSAFE_PATH','Normal repository cannot use lifecycle storage')
         require(not self.base.exists() or self.base.is_dir(),'UNSAFE_PATH','Repository path must be a directory')
         self.base.mkdir(parents=True,exist_ok=True,mode=0o700)
         check_path(self.db);check_path(self.objects)

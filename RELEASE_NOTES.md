@@ -1,5 +1,11 @@
 # Release notes
 
+## v0.4.0.dev1 — WS-01 Lifecycle Foundation (development)
+
+- Independent lifecycle metadata database (schema 1), explicit opt-in, strict scoped authorization, transactional intent and append-only journal.
+- Readiness API/CLI only; no issuance, installation, or rollback execution. Normal/Fault contracts and schemas retained.
+- Development-only archive and four-environment gate; not publication approval. See [WS-01](docs/V040_WS01_ja.md).
+
 ## v0.3.0 — Certificate Fault Injection Lab
 
 Final-format release build; publication is gated by the final commit CI and independent approval (see the [release procedure](docs/V030_FINAL_RELEASE_ja.md)).

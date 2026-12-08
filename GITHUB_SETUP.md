@@ -1,5 +1,7 @@
 # GitHub release setup
 
+> Historical v0.3.0 release instructions below. For v0.4.0.dev1, use a development branch and [WS-01](docs/V040_WS01_ja.md). Do not create a final release tag.
+
 Repository: `Dorebom/x509-provisioning-lab` · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
 **Description:** Local Python X.509 test CA, multi-CA issuance and controlled certificate fault-injection lab.

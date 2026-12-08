@@ -7,3 +7,7 @@ All generated CA keys, subject keys, CSRs, certificates, provisioned copies, and
 ## v0.2
 
 The v0.2 service uses `artifacts/v2-repository/` for database and immutable artifact directories, and `artifacts/exports/` for CLI exports. Keep these out of Git. Do not use `v2-repository` or `exports` as a legacy lab root.
+
+## v0.4.0 WS-01
+
+`artifacts/lifecycle-repository/` is reserved for independent lifecycle metadata. Explicit opt-in creates it; an existing incomplete directory must be preserved and inspected, not reset. No certificate material belongs there.

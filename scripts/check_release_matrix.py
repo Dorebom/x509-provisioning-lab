@@ -1,4 +1,4 @@
-"""Validate all four strict final jobs, actual canonical ZIPs and receipts."""
+"""Validate all four strict WS-01 development jobs, actual canonical ZIPs and receipts."""
 import hashlib
 import json
 import re
@@ -8,15 +8,18 @@ from pathlib import Path
 
 if __package__:
     from .verify_archive import verify
+    from .package_source import VERSION, TARGET_RELEASE, WORK_PACKAGE, PACKAGE_STEM, REVIEW_STATUS
 else:
     from verify_archive import verify
+    from package_source import VERSION, TARGET_RELEASE, WORK_PACKAGE, PACKAGE_STEM, REVIEW_STATUS
 
+MIN_TESTS = 320
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = {(os, py): f'x509lab-ws06-final-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
-LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected'}
+EXPECTED = {(os, py): f'x509lab-v040-ws01-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
+LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link'}
 JUNCTIONS = {'test_windows_fault_junction_reserved', 'test_H12_real_windows_junction_rejected'}
-ARCHIVE = 'x509-provisioning-lab_v0.3.0_SOURCE.zip'
-RECEIPT = 'x509-provisioning-lab_v0.3.0_SOURCE_RECEIPT.json'
+ARCHIVE = PACKAGE_STEM+'_SOURCE.zip'
+RECEIPT = PACKAGE_STEM+'_SOURCE_RECEIPT.json'
 IDENTITY = {'archive', 'archive_bytes', 'archive_sha256', 'manifest_sha256', 'file_count', 'archive_format', 'version', 'review_status'}
 
 
@@ -24,12 +27,12 @@ def check(base, *, expected_manifest_sha256=None):
     identities = []
     for (os, py), folder in EXPECTED.items():
         r = json.loads((base / folder / 'integration-ci.json').read_text(encoding='utf-8'))
-        if not (r['work_package'] == 'WS-06' and r['revision'] == 'FINAL' and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
+        if not (r['work_package'] == 'WS-01' and r['revision'] == 'FOUNDATION' and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
             raise ValueError('Invalid job evidence: ' + folder)
-        if not (r['tests']['total'] >= 285 and set(r['tests']['skipped']) == (set() if os.startswith('windows') else JUNCTIONS) and r['link_checks'] == dict.fromkeys(LINKS, 'file_symlink') and all(r['checks'][k]['exit_code'] == 0 for k in ('openssl', 'tests', 'package', 'archive-validation'))):
+        if not (r['tests']['total'] >= MIN_TESTS and set(r['tests']['skipped']) == (set() if os.startswith('windows') else JUNCTIONS) and r['link_checks'] == dict.fromkeys(LINKS, 'file_symlink') and all(r['checks'][k]['exit_code'] == 0 for k in ('openssl', 'tests', 'package', 'archive-validation'))):
             raise ValueError('Test evidence incomplete: ' + folder)
         a = r['archive_identity']
-        if (set(a) != IDENTITY or a['version'] != '0.3.0' or a['archive_format'] != 'canonical-stored-v1' or a['review_status'] != 'EXTERNAL_APPROVAL_REQUIRED' or a['archive'] != ARCHIVE
+        if (set(a) != IDENTITY or a['version'] != VERSION or a['archive_format'] != 'canonical-stored-v1' or a['review_status'] != REVIEW_STATUS or a['archive'] != ARCHIVE
                 or any(not isinstance(a[k], str) or not re.fullmatch(r'[0-9a-f]{64}', a[k]) for k in ('archive_sha256', 'manifest_sha256'))
                 or type(a['archive_bytes']) is not int or a['archive_bytes'] <= 0 or type(a['file_count']) is not int or a['file_count'] < 124):
             raise ValueError('Wrong or incomplete archive identity: ' + folder)
@@ -45,7 +48,7 @@ def check(base, *, expected_manifest_sha256=None):
         receipt = json.loads((directory / RECEIPT).read_text(encoding='utf-8'))
         if (any(receipt[k] != identity[k] for k in IDENTITY)
                 or receipt['schema'] != 'x509lab.public-release/v1' or receipt['product'] != 'x509-provisioning-lab'
-                or receipt['target_release'] != '0.3.0' or receipt['work_package'] != 'WS06_FINAL'
+                or receipt['target_release'] != TARGET_RELEASE or receipt['work_package'] != WORK_PACKAGE
                 or receipt['usage'] != 'TEST_ONLY' or receipt['private_keys_included'] is not False
                 or receipt['runtime_artifacts_included'] is not False):
             raise ValueError('Invalid final receipt: ' + folder)

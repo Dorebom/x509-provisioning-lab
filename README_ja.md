@@ -2,9 +2,11 @@
 
 [English](README.md) · [リリースノート](RELEASE_NOTES.md) · [セキュリティ](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.3.0 — Certificate Fault Injection Lab**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
+**Version 0.4.0.dev1 — Certificate Lifecycle Lab / WS-01**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
 
 > **試験専用（TEST ONLY）**。本番CAや一般的なRFC 5280完全検証器、実機の自動更新・復旧制御器ではありません。ラボCAをシステム信頼ストアへ登録せず、実運用の鍵や証明書を持ち込まず、インターネットに公開しないでください。異常生成は既定で無効です。
+
+> 開発ビルド：WS-01は独立DB・内部操作ジャーナル・認可・readinessのみ。証明書の実更新・適用・rollbackは未実装。[WS-01詳細](docs/V040_WS01_ja.md)。
 
 ## 主な機能
 
@@ -18,7 +20,7 @@
 
 ## インストール・起動
 
-新規checkoutまたは承認済みGitHub Releaseの `x509-provisioning-lab_v0.3.0_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
+新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS01_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
 Windows PowerShellでリポジトリ直下から実行します。
 
@@ -30,7 +32,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py run_tests.py
 ```
 
-バージョンは `0.3.0` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
+バージョンは `0.4.0.dev1` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
 
 ### 正常発行
 
@@ -58,14 +60,14 @@ $env:X509LAB_ENABLE_FAULTS = '1'
 
 ## 配布ZIPの確認・作成
 
-承認済みGitHub ReleaseのSHA-256と取得したZIPを比較してから展開します。信頼済みcheckoutのスクリプトで検証・作成できます。
+レビュー済み開発ビルドのSHA-256と取得したZIPを比較してから展開します。信頼済みcheckoutのスクリプトで検証・作成できます。
 
 ```powershell
 & $py scripts/verify_archive.py PATH_TO_ZIP --canonical
 & $py scripts/package_source.py --out-dir ../release-output
 ```
 
-`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価の承認後に行います。[正式版公開手順](docs/V030_FINAL_RELEASE_ja.md)参照。
+`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価の承認後に行います。[v0.3.0の履歴公開手順](docs/V030_FINAL_RELEASE_ja.md)参照。WS-01は正式公開対象ではありません。
 
 ## ドキュメント
 
