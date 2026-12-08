@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from package_source import VERSION, PACKAGE_STEM, WORK_PACKAGE, REVIEW_STATUS
 from ci_diagnostics import run_logged, summarize_progress, test_timeout_seconds
 from ws06_gate import check_inventory, check_compatibility
-MIN_TESTS=494
+MIN_TESTS=501
 ROOT=Path(__file__).resolve().parents[1]
 REQUIRED_JUNCTION=('test_H12_real_windows_junction_rejected','test_windows_fault_junction_reserved')
 
@@ -35,7 +35,7 @@ def main():
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
-    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-06','revision':'INTEGRATION_COMPATIBILITY','at':datetime.now(timezone.utc).isoformat(),
+    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-06','revision':'INTEGRATION_COMPATIBILITY_FIX01','at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
             'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-06 development verification only; four matrix jobs and independent review are required. This is not publication approval.']}
     errors=[]
@@ -80,7 +80,7 @@ def main():
         # Fallback is a real directory junction exercising the same guard, not
         # evidence that a file symlink was exercised. Report each variant.
         variants=re.findall(r'^WS05 LINK TEST: (\S+) mode=(file_symlink|directory_junction)$',log,re.M)
-        required_links={'test_symlink_and_hardlink_refused','test_T19_paths_and_no_secret_export','test_25_symlink_key_rejected','test_lifecycle_real_link'}
+        required_links={'test_symlink_and_hardlink_refused','test_T19_paths_and_no_secret_export','test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm'}
         variants=[(name,mode) for name,mode in variants if name in required_links]
         result['link_checks']={name:mode for name,mode in variants}
         if set(result['link_checks'])!=required_links or len(variants)!=len(required_links):

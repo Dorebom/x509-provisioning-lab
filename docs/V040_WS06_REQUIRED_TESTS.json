@@ -786,5 +786,15 @@
     "test_ws06_integration_gate.WS06GateTests.test_historical_compatibility_requires_all_preservation_and_resume",
     "test_ws06_integration_gate.WS06GateTests.test_historical_receipt_must_bind_both_baselines",
     "test_ws06_integration_gate.WS06GateTests.test_same_test_count_cannot_replace_required_test"
+  ],
+  "ws06_commit": "e499898c56312fb3065bbc89a708d48e9f2b9132",
+  "ws06_fix01_added_tests": [
+    "test_lifecycle_journal_concurrency.JournalConcurrencyTests.test_optional_sidecars_absent_but_main_database_required",
+    "test_lifecycle_journal_concurrency.JournalConcurrencyTests.test_real_journal_disappears_at_validation_boundary",
+    "test_lifecycle_journal_concurrency.JournalConcurrencyTests.test_sidecar_hardlinks_and_directories_refused",
+    "test_lifecycle_journal_concurrency.JournalConcurrencyTests.test_sidecar_permission_and_io_errors_fail_closed",
+    "test_lifecycle_journal_concurrency.JournalConcurrencyTests.test_sidecar_real_links_and_dangling_links_refused",
+    "test_lifecycle_journal_concurrency.JournalConcurrencyTests.test_sidecar_reparse_attribute_refused_from_same_stat",
+    "test_lifecycle_scenario.ScenarioTests.test_journal_disappearance_during_scenario_renewal"
   ]
 }

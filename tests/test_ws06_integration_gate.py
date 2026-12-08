@@ -22,9 +22,10 @@ def synthetic_compatibility():
                     'resumed_report':'PASS','rollback':True}}
 
 
-def synthetic_progress(path,*,substitute=False):
-    d=gate.inventory();ids=d['ws05_tests']+d['ws06_added_tests']
+def synthetic_progress(path,*,substitute=False,substitute_fix=False):
+    d=gate.inventory();ids=d['ws05_tests']+d['ws06_added_tests']+d['ws06_fix01_added_tests']
     if substitute:ids[0]='test_other.SameCount.test_replacement'
+    if substitute_fix:ids[-1]='test_other.SameCount.test_replacement_fix'
     path.write_text(''.join(json.dumps({'event':'START','test':t})+'\n'+json.dumps({'event':'FINISH','test':t,'seconds':0.1})+'\n' for t in ids),encoding='utf-8')
     return len(ids)
 
@@ -32,8 +33,10 @@ def synthetic_progress(path,*,substitute=False):
 class WS06GateTests(unittest.TestCase):
     def test_same_test_count_cannot_replace_required_test(self):
         with tempfile.TemporaryDirectory() as d:
-            p=Path(d)/'progress.txt';n=synthetic_progress(p);self.assertEqual(gate.check_inventory(p,n)['required_total'],494)
+            p=Path(d)/'progress.txt';n=synthetic_progress(p);self.assertEqual(gate.check_inventory(p,n)['required_total'],501)
             self.assertEqual(synthetic_progress(p,substitute=True),n)
+            with self.assertRaisesRegex(ValueError,'Required test IDs missing'):gate.check_inventory(p,n)
+            self.assertEqual(synthetic_progress(p,substitute_fix=True),n)
             with self.assertRaisesRegex(ValueError,'Required test IDs missing'):gate.check_inventory(p,n)
 
     def test_historical_receipt_must_bind_both_baselines(self):

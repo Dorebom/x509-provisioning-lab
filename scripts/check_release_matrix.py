@@ -17,10 +17,10 @@ else:
     from verify_archive import verify
     from package_source import VERSION, TARGET_RELEASE, WORK_PACKAGE, PACKAGE_STEM, REVIEW_STATUS
 
-MIN_TESTS = 494
+MIN_TESTS = 501
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = {(os, py): f'x509lab-v040-ws06-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
-LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link'}
+EXPECTED = {(os, py): f'x509lab-v040-ws06-fix01-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
+LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm'}
 JUNCTIONS = {'test_windows_fault_junction_reserved', 'test_H12_real_windows_junction_rejected'}
 ARCHIVE = PACKAGE_STEM+'_SOURCE.zip'
 RECEIPT = PACKAGE_STEM+'_SOURCE_RECEIPT.json'
@@ -31,7 +31,7 @@ def check(base, *, expected_manifest_sha256=None):
     identities = []
     for (os, py), folder in EXPECTED.items():
         r = json.loads((base / folder / 'integration-ci.json').read_text(encoding='utf-8'))
-        if not (r['work_package'] == 'WS-06' and r['revision'] == 'INTEGRATION_COMPATIBILITY' and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
+        if not (r['work_package'] == 'WS-06' and r['revision'] == 'INTEGRATION_COMPATIBILITY_FIX01' and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
             raise ValueError('Invalid job evidence: ' + folder)
         if not (r['tests']['total'] >= MIN_TESTS and set(r['tests']['skipped']) == (set() if os.startswith('windows') else JUNCTIONS) and r['link_checks'] == dict.fromkeys(LINKS, 'file_symlink') and all(r['checks'][k]['exit_code'] == 0 for k in ('openssl', 'tests', 'compatibility', 'package', 'archive-validation'))):
             raise ValueError('Test evidence incomplete: ' + folder)

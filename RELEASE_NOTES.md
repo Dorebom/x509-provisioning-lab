@@ -1,5 +1,11 @@
 # Release notes
 
+## v0.4.0.dev6 — WS-06 FIX01 SQLite Journal Concurrency Hardening (development)
+
+- Inspect each SQLite sidecar with one non-following leaf stat; tolerate only optional sidecar disappearance, while retaining parent/link/reparse/hardlink/regular-file checks and strict main DB checks.
+- Add seven deterministic regression cases (501 cumulative), including real SQLite journal disappearance during a scenario renewal. Parallel scenario tests now assert the step outcome and emit bounded public diagnostic codes.
+- Require original 494 IDs and seven FIX01 IDs, real sidecar link checks, actual historical compatibility and exact archives across all four environments. Runtime version and Normal/Fault/Lifecycle DB schemas unchanged. See [FIX01](docs/V040_WS06_FIX01_ja.md).
+
 ## v0.4.0.dev6 — WS-06 Integration & Compatibility (development)
 
 - Add 12 real localhost HTTP(S) integration cases and 3 evidence-gate tests (494 cumulative); validate 285 original and 479 prior test IDs, exact progress, strict skips and real links.

@@ -19,23 +19,25 @@ BASELINES={
 
 def inventory():
     d=json.loads((ROOT/'docs/V040_WS06_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
-    old,previous,added=(d[k] for k in ('v030_tests','ws05_tests','ws06_added_tests'))
+    old,previous,added,fix=(d[k] for k in ('v030_tests','ws05_tests','ws06_added_tests','ws06_fix01_added_tests'))
     if not (d['schema']=='x509lab.ws06-test-inventory/v1' and d['v030_commit']==BASELINES['v030']['commit'] and d['ws05_commit']==BASELINES['ws05']['commit']
-            and all(type(a) is list and all(type(s) is str and s for s in a) and len(set(a))==len(a) for a in (old,previous,added))
-            and len(old)==285 and len(previous)==479 and len(added)==15 and set(old)<=set(previous) and not set(previous)&set(added)):
+            and d['ws06_commit']=='e499898c56312fb3065bbc89a708d48e9f2b9132'
+            and all(type(a) is list and all(type(s) is str and s for s in a) and len(set(a))==len(a) for a in (old,previous,added,fix))
+            and len(old)==285 and len(previous)==479 and len(added)==15 and len(fix)==7
+            and set(old)<=set(previous) and not set(previous)&set(added) and not (set(previous)|set(added))&set(fix)):
         raise ValueError('Invalid pinned test inventory')
     return d
 
 
 def check_inventory(path,total):
     progress=summarize_progress(path);d=inventory()
-    required=set(d['ws05_tests'])|set(d['ws06_added_tests'])
+    required=set(d['ws05_tests'])|set(d['ws06_added_tests'])|set(d['ws06_fix01_added_tests'])
     if not (type(total) is int and progress['valid'] and progress['started']==progress['finished']==total and progress['in_flight'] is None):
         raise ValueError('Invalid test inventory progress')
     with path.open(encoding='utf-8') as f:done={r['test'] for r in map(json.loads,f) if r['event']=='FINISH'}
     missing=sorted(required-done)
     if missing:raise ValueError('Required test IDs missing: '+', '.join(missing))
-    return {'status':'PASS','v030_retained':285,'ws05_retained':479,'ws06_required':15,'required_total':len(required),
+    return {'status':'PASS','v030_retained':285,'ws05_retained':479,'ws06_required':15,'ws06_fix01_required':7,'required_total':len(required),
             'progress_sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
 
 

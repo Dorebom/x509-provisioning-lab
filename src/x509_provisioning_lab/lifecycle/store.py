@@ -131,8 +131,20 @@ def _guard(path):
     return check_path(path)
 
 
-def _regular(path):
-    s = _guard(path).lstat()
+def _regular(path, *, optional=False):
+    # Validate ancestors independently; inspect the leaf once without following
+    # links. SQLite may unlink a sidecar on another connection's COMMIT/ROLLBACK.
+    # Absence is permitted only for the three caller-selected sidecars, not DB.
+    path = Path(path).absolute()
+    _guard(path.parent)
+    try:
+        s = path.lstat()
+    except FileNotFoundError:
+        if optional:
+            return
+        raise
+    require(not (stat.S_ISLNK(s.st_mode) or getattr(s,'st_file_attributes',0) & 0x400),
+            'UNSAFE_PATH','Symbolic links or junctions are not allowed')
     require(stat.S_ISREG(s.st_mode) and s.st_nlink == 1,'LC_NOT_READY','Expected independent regular file',503)
 
 
@@ -208,8 +220,7 @@ class LifecycleStore:
         require({p.name for p in self.base.iterdir()}<=MEMBERS,'LC_NOT_READY','Unexpected lifecycle repository member; preserve for inspection',503)
         _regular(self.db)
         for suffix in ('-journal','-wal','-shm'):
-            p=_guard(Path(str(self.db)+suffix))
-            if p.exists(): _regular(p)
+            _regular(Path(str(self.db)+suffix), optional=True)
 
     @contextmanager
     def _connect(self,create=False):

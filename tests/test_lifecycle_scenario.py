@@ -6,6 +6,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, redirect_stdout
@@ -164,7 +165,56 @@ class ScenarioTests(unittest.TestCase):
     def test_run_advance_replay_and_parallel(self):
         r=self.start(self.scenario());
         with ThreadPoolExecutor(max_workers=2) as pool:responses=list(pool.map(lambda k:self.advance(r,0,key=k),['first','second']))
-        self.assertEqual(sorted(x.status_code for x in responses),[200,409]);winner='first' if responses[0].status_code==200 else 'second';self.assertEqual(self.ok(self.advance(r,0,key=winner)),self.ok(responses[0] if winner=='first' else responses[1]));self.assertEqual(len(self.get(TARGET+'/operations')['items']),1)
+        self.assertEqual(sorted(x.status_code for x in responses),[200,409])
+        winner='first' if responses[0].status_code==200 else 'second'
+        report=self.ok(responses[0] if winner=='first' else responses[1])
+        self.assert_renewal_step(report)
+        self.assertEqual(self.ok(self.advance(r,0,key=winner)),report)
+        self.assertEqual(len(self.get(TARGET+'/operations')['items']),1)
+
+    def assert_renewal_step(self,report):
+        step=report['steps'][0];actual=step.get('actual') or {}
+        # Log only bounded public state/error codes, not the full request,
+        # credentials, environment, or arbitrary exception contents.
+        diagnostic={k:actual.get(k) for k in ('state','error_code','health','reason')}
+        diagnostic.update(step_verdict=step['verdict'],run_verdict=report['verdict'])
+        self.assertEqual(step['verdict'],'PASS',diagnostic)
+        self.assertEqual(actual.get('error_code'),None,diagnostic)
+        self.assertEqual(actual.get('state'),'STAGED',diagnostic)
+        self.assertIsNotNone(actual.get('op_id'),diagnostic)
+        self.assertEqual(report['steps'][1]['verdict'],'NOT_RUN',diagnostic)
+
+    def test_journal_disappearance_during_scenario_renewal(self):
+        # Hold a real SQLite writer while renewal starts, then force rollback
+        # exactly at the sidecar inspection boundary. This reproduces the
+        # previous 200/409 + zero-operation outcome without timing sleeps.
+        from x509_provisioning_lab.lifecycle import store
+        from x509_provisioning_lab.lifecycle.renewal import RenewalEngine
+        r=self.start(self.scenario());journal=Path(str(self.db)+'-journal')
+        original_prepare=RenewalEngine._prepare;original_regular=store._regular
+        observed=[];db=self.db;test=self
+        def prepare(engine,*args,**kwargs):
+            owner=threading.get_ident()
+            with closing(sqlite3.connect(db,isolation_level=None,timeout=30)) as writer:
+                test.assertEqual(writer.execute('PRAGMA journal_mode=DELETE').fetchone()[0].lower(),'delete')
+                writer.execute('BEGIN IMMEDIATE');writer.execute('UPDATE policies SET revision=revision+1')
+                test.assertTrue(journal.is_file())
+                def inspect(path,*a,**kw):
+                    if path==journal and threading.get_ident()==owner and not observed:
+                        test.assertTrue(journal.is_file());writer.rollback();test.assertFalse(journal.exists());observed.append(True)
+                    return original_regular(path,*a,**kw)
+                with patch.object(store,'_regular',inspect):
+                    return original_prepare(engine,*args,**kwargs)
+        with patch.object(RenewalEngine,'_prepare',prepare):
+            response=self.advance(r,0,key='first')
+        self.assertEqual(observed,[True])
+        report=self.ok(response)
+        self.assert_renewal_step(report)
+        self.assertEqual(self.advance(r,0,key='second').status_code,409)
+        self.assertEqual(self.ok(self.advance(r,0,key='first')),report)
+        ops=self.get(TARGET+'/operations')['items'];self.assertEqual(len(ops),1)
+        self.assertEqual(ops[0]['op_id'],report['steps'][0]['actual']['op_id'])
+        self.assertEqual(self.status()['confirmed_id'],self.lid)
     def test_process_exit_during_scenario_step(self):
         # Execute first step, then actually exit after simulated apply commit.
         r=self.start(self.scenario());r=self.ok(self.advance(r,0));script=r'''

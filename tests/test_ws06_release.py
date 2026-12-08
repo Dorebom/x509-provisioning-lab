@@ -143,7 +143,7 @@ class ReleaseTests(unittest.TestCase):
             directory.mkdir()
             shutil.copyfile(generated / matrix.ARCHIVE, directory / matrix.ARCHIVE)
             shutil.copyfile(generated / matrix.RECEIPT, directory / matrix.RECEIPT)
-            r = {'work_package': 'WS-06', 'revision': 'INTEGRATION_COMPATIBILITY', 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
+            r = {'work_package': 'WS-06', 'revision': 'INTEGRATION_COMPATIBILITY_FIX01', 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
                  'python': py + '.1', 'platform': 'Windows-11' if os.startswith('windows') else 'Linux-test',
                  'tests': {'total': matrix.MIN_TESTS, 'skipped': [] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},
                  'link_checks': dict.fromkeys(matrix.LINKS, 'file_symlink'),
@@ -164,12 +164,12 @@ class ReleaseTests(unittest.TestCase):
             base = Path(d)
             path, r = self._matrix_fixture(base)
             self.assertEqual(matrix.check(base)['jobs'], 4)
-            for revision in ('RC1', 'RC2', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK', 'FAILURE_ROLLBACK_FIX01', 'SCENARIO_API'):
+            for revision in ('RC1', 'RC2', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK', 'FAILURE_ROLLBACK_FIX01', 'SCENARIO_API', 'INTEGRATION_COMPATIBILITY'):
                 r['revision'] = revision
                 path.write_text(json.dumps(r), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, 'Invalid job evidence'):
                     matrix.check(base)
-            r['revision'] = 'INTEGRATION_COMPATIBILITY'; r['tests']['total'] = matrix.MIN_TESTS-1
+            r['revision'] = 'INTEGRATION_COMPATIBILITY_FIX01'; r['tests']['total'] = matrix.MIN_TESTS-1
             path.write_text(json.dumps(r), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'Test evidence incomplete'):
                 matrix.check(base)
@@ -202,7 +202,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = pkg.package(Path(d))
             self.assertEqual(r['archive'], matrix.ARCHIVE)
-            self.assertEqual(r['work_package'], 'WS06')
+            self.assertEqual(r['work_package'], 'WS06_FIX01')
             self.assertEqual(r['review_status'], 'DEVELOPMENT_BUILD')
             self.assertEqual(r['usage'], 'TEST_ONLY')
             self.assertEqual(json.loads((Path(d) / matrix.RECEIPT).read_text(encoding='utf-8'))['archive_sha256'], r['archive_sha256'])

@@ -139,9 +139,14 @@ class LifecycleIntegrationTests(unittest.TestCase):
             def send(item):
                 c,k=item;return c.post(path,json={'expected_revision':0},headers={'Authorization':'Bearer '+self.tokens['operator'],'Idempotency-Key':k},timeout=60)
             with ThreadPoolExecutor(max_workers=2) as pool:responses=list(pool.map(send,((c1,'a'),(c2,'b'))))
-            self.assertEqual(sorted(r.status_code for r in responses),[200,409]);self.assertEqual(self.count_dut(),2)
+            self.assertEqual(sorted(response.status_code for response in responses),[200,409])
+            report=self.get(c2,LC+'/runs/'+r['run_id']);step=report['steps'][0];actual=step.get('actual') or {}
+            diagnostic={k:actual.get(k) for k in ('state','error_code','health','reason')}
+            diagnostic.update(step_verdict=step['verdict'],run_verdict=report['verdict'])
+            self.assertEqual(step['verdict'],'PASS',diagnostic);self.assertIsNone(actual.get('error_code'),diagnostic)
+            self.assertEqual(actual.get('state'),'STAGED',diagnostic);self.assertIsNotNone(actual.get('op_id'),diagnostic)
+            self.assertEqual(report['steps'][1]['verdict'],'NOT_RUN');self.assertEqual(self.count_dut(),2)
             self.assertEqual(len(self.get(c2,D+'/operations')['items']),1)
-            report=self.get(c2,LC+'/runs/'+r['run_id']);self.assertEqual(report['steps'][0]['verdict'],'PASS');self.assertEqual(report['steps'][1]['verdict'],'NOT_RUN')
 
     def test_I05_normal_fault_lifecycle_cross_boundary(self):
         with self.server(tls=True) as (c,_,_):
