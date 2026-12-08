@@ -30,9 +30,9 @@ def main():
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
-    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-06','revision':'RC2','at':datetime.now(timezone.utc).isoformat(),
+    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-06','revision':'FINAL','at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
-            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['Platform-local CI only; final release requires all four candidate matrix jobs, independent assessment, and actual old-source upgrade evidence.']}
+            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['Platform-local CI only; final release requires all four final matrix jobs, independent assessment, and actual old-source upgrade evidence.']}
     errors=[]
     # Timestamp-based pyc caches can survive an overlay extraction of a
     # reproducible ZIP when both mtime and source length match. A fresh cache
@@ -68,7 +68,7 @@ def main():
         ran=re.search(r'^Ran (\d+) tests? in ([\d.]+)s',log,re.M)
         skips=re.findall(r'^(\S+) \([^\n]*\) \.\.\. skipped ',log,re.M)
         result['tests']={'total':int(ran[1]) if ran else None,'seconds':float(ran[2]) if ran else None,'skipped':skips}
-        if rc or not ran or int(ran[1])<283:errors.append('Regression tests failed or expected suite missing')
+        if rc or not ran or int(ran[1])<285:errors.append('Regression tests failed or expected suite missing')
         # Fallback is a real directory junction exercising the same guard, not
         # evidence that a file symlink was exercised. Report each variant.
         variants=re.findall(r'^WS05 LINK TEST: (\S+) mode=(file_symlink|directory_junction)$',log,re.M)
@@ -101,9 +101,10 @@ def main():
                     else:
                         result['archive_identity']={k:receipt[k] for k in ('archive','archive_bytes','archive_sha256','manifest_sha256','file_count','archive_format','version','review_status')}
                         if (result['archive_identity']['version']!='0.3.0' or
-                            receipt['archive']!='x509-provisioning-lab_v0.3.0_RC2_SOURCE.zip' or
-                            receipt.get('work_package')!='WS06_RC2'):
-                            errors.append('Wrong release version or candidate revision')
+                            receipt['archive']!='x509-provisioning-lab_v0.3.0_SOURCE.zip' or
+                            receipt.get('work_package')!='WS06_FINAL' or
+                            receipt.get('review_status')!='EXTERNAL_APPROVAL_REQUIRED'):
+                            errors.append('Wrong final release build metadata')
                         import hashlib
                         if hashlib.sha256((ROOT/'MANIFEST.sha256').read_bytes()).hexdigest()!=receipt['manifest_sha256']:
                             errors.append('Committed source manifest differs from generated manifest')

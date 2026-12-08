@@ -1,6 +1,6 @@
 # Architecture
 
-For v0.2 see [V2 design](V2_DESIGN.md). The following is the legacy direct-mode architecture.
+For v0.3.0, see [normal service design](V2_DESIGN.md), [fault API and isolation](V030_WS04_ja.md) and [final release guide](V030_FINAL_RELEASE_ja.md). The following is the legacy direct-mode architecture.
 
 ```mermaid
 flowchart LR

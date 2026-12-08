@@ -132,22 +132,81 @@ class ReleaseTests(unittest.TestCase):
             with zipfile.ZipFile(p,'w') as z:
                 i=zipfile.ZipInfo(pkg.ROOT_NAME+'/MANIFEST.sha256',(2026,12,6,0,0,4));i.create_system=3;i.external_attr=0o100644<<16;z.writestr(i,b'')
             with self.assertRaisesRegex(ValueError,'REQUIRED_SOURCE_MISSING'):verifier.verify(p,canonical=True)
+    def _matrix_fixture(self, base):
+        generated = base / 'generated'
+        receipt = pkg.package(generated)
+        identity = {k: receipt[k] for k in matrix.IDENTITY}
+        for (os, py), folder in matrix.EXPECTED.items():
+            directory = base / folder
+            directory.mkdir()
+            shutil.copyfile(generated / matrix.ARCHIVE, directory / matrix.ARCHIVE)
+            shutil.copyfile(generated / matrix.RECEIPT, directory / matrix.RECEIPT)
+            r = {'work_package': 'WS-06', 'revision': 'FINAL', 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
+                 'python': py + '.1', 'platform': 'Windows-11' if os.startswith('windows') else 'Linux-test',
+                 'tests': {'total': 285, 'skipped': [] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},
+                 'link_checks': dict.fromkeys(matrix.LINKS, 'file_symlink'),
+                 'checks': {k: {'exit_code': 0} for k in ('openssl', 'tests', 'package', 'archive-validation')},
+                 'archive_identity': identity.copy()}
+            path = directory / 'integration-ci.json'
+            path.write_text(json.dumps(r), encoding='utf-8')
+        return path, r
+
     def test_matrix_gate_rejects_mismatch_and_missing_evidence(self):
         with tempfile.TemporaryDirectory() as d:
-            base=Path(d)
-            for (os,py),folder in matrix.EXPECTED.items():
-                dir=base/folder;dir.mkdir()
-                r={'work_package':'WS-06','revision':'RC2','status':'PASS','errors':[],'require_real_symlinks':True,'python':py+'.1','platform':'Windows-11' if os.startswith('windows') else 'Linux-test','tests':{'total':283,'skipped':[] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},'link_checks':dict.fromkeys(matrix.LINKS,'file_symlink'),'checks':{k:{'exit_code':0} for k in ('openssl','tests','package','archive-validation')},'archive_identity':{'archive':'x509-provisioning-lab_v0.3.0_RC2_SOURCE.zip','archive_bytes':1000000,'file_count':123,'version':'0.3.0','archive_format':'canonical-stored-v1','review_status':'RELEASE_CANDIDATE','archive_sha256':'a'*64,'manifest_sha256':'b'*64}}
-                path=dir/'integration-ci.json';path.write_text(json.dumps(r),encoding='utf-8')
-            self.assertEqual(matrix.check(base)['jobs'],4)
-            r['revision']='RC1';path.write_text(json.dumps(r),encoding='utf-8')
-            with self.assertRaisesRegex(ValueError,'Invalid job evidence'):matrix.check(base)
-            r['revision']='RC2';r['tests']['total']=276;path.write_text(json.dumps(r),encoding='utf-8')
-            with self.assertRaisesRegex(ValueError,'Test evidence incomplete'):matrix.check(base)
-            r['tests']['total']=283
-            r['archive_identity']['archive_sha256']='c'*64;path.write_text(json.dumps(r),encoding='utf-8')
-            with self.assertRaisesRegex(ValueError,'mismatch'):matrix.check(base)
-            del r['archive_identity']['archive_sha256'];path.write_text(json.dumps(r),encoding='utf-8')
-            with self.assertRaisesRegex(ValueError,'incomplete'):matrix.check(base)
+            base = Path(d)
+            path, r = self._matrix_fixture(base)
+            self.assertEqual(matrix.check(base)['jobs'], 4)
+            for revision in ('RC1', 'RC2'):
+                r['revision'] = revision
+                path.write_text(json.dumps(r), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'Invalid job evidence'):
+                    matrix.check(base)
+            r['revision'] = 'FINAL'; r['tests']['total'] = 283
+            path.write_text(json.dumps(r), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Test evidence incomplete'):
+                matrix.check(base)
+            r['tests']['total'] = 285
+            r['archive_identity']['archive_sha256'] = 'c'*64
+            path.write_text(json.dumps(r), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'mismatch'):
+                matrix.check(base)
+            del r['archive_identity']['archive_sha256']
+            path.write_text(json.dumps(r), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                matrix.check(base)
             path.unlink()
-            with self.assertRaises(OSError):matrix.check(base)
+            with self.assertRaises(OSError):
+                matrix.check(base)
+
+    def test_final_receipt_is_build_metadata_not_approval(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = pkg.package(Path(d))
+            self.assertEqual(r['archive'], matrix.ARCHIVE)
+            self.assertEqual(r['work_package'], 'WS06_FINAL')
+            self.assertEqual(r['review_status'], 'EXTERNAL_APPROVAL_REQUIRED')
+            self.assertEqual(r['usage'], 'TEST_ONLY')
+            self.assertEqual(json.loads((Path(d) / matrix.RECEIPT).read_text(encoding='utf-8'))['archive_sha256'], r['archive_sha256'])
+
+    def test_matrix_gate_requires_actual_archive_receipt_and_checkout_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            path, r = self._matrix_fixture(base)
+            manifest = r['archive_identity']['manifest_sha256']
+            self.assertTrue(matrix.check(base, expected_manifest_sha256=manifest)['actual_archive_bytes_compared'])
+            with self.assertRaisesRegex(ValueError, 'checked-out source manifest'):
+                matrix.check(base, expected_manifest_sha256='f'*64)
+            archive = path.parent / matrix.ARCHIVE
+            raw = archive.read_bytes()
+            archive.write_bytes(raw + b'outside-archive')
+            with self.assertRaisesRegex(ValueError, 'Archive bytes differ'):
+                matrix.check(base)
+            archive.unlink()
+            with self.assertRaises(OSError):
+                matrix.check(base)
+            archive.write_bytes(raw)
+            receipt = path.parent / matrix.RECEIPT
+            metadata = json.loads(receipt.read_text(encoding='utf-8'))
+            metadata['work_package'] = 'WS06_RC2'
+            receipt.write_text(json.dumps(metadata), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Invalid final receipt'):
+                matrix.check(base)

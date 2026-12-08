@@ -22,8 +22,11 @@ BASE = Path(__file__).resolve().parents[1]
 ROOT_NAME = "x509-provisioning-lab"
 VERSION = "0.3.0"
 TARGET_RELEASE = VERSION
-WORK_PACKAGE = "WS06_RC2"
-PACKAGE_STEM = f"{ROOT_NAME}_v{VERSION}_RC2"
+WORK_PACKAGE = "WS06_FINAL"
+PACKAGE_STEM = f"{ROOT_NAME}_v{VERSION}"
+# Build metadata is not independent approval; the same bytes are published only
+# after external gates pass. Do not rewrite a tested ZIP to mark it approved.
+REVIEW_STATUS = "EXTERNAL_APPROVAL_REQUIRED"
 TOP_LEVEL = {
     ".gitignore", ".gitattributes", "README.md", "README_ja.md", "LICENSE", "SECURITY.md",
     "CONTRIBUTING.md", "GITHUB_SETUP.md", "RELEASE_NOTES.md",
@@ -133,7 +136,7 @@ def package(out_dir: Path) -> dict:
         "runtime_artifacts_included": False,
         "private_keys_included": False,
         "usage": "TEST_ONLY",
-        "review_status": "RELEASE_CANDIDATE",
+        "review_status": REVIEW_STATUS,
         "archive_format": "canonical-stored-v1",
         "target_release": TARGET_RELEASE,
         "work_package": WORK_PACKAGE,

@@ -1,90 +1,86 @@
 # X.509 Provisioning Lab — 日本語ガイド
 
-## v0.3.0 リリース候補 RC2（WS-06）
+[English](README.md) · [リリースノート](RELEASE_NOTES.md) · [セキュリティ](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-ランタイム・CLI・OpenAPI・healthを0.3.0に更新。24種類の異常生成を明示的に有効化して使用（既定無効）。正常DB Schema 2、Fault DB Schema 1を維持。[リリース候補ガイド](docs/V030_WS06_ja.md)、[正常系クイックスタート](docs/V2_QUICKSTART_ja.md)、[異常系API/CLI操作](docs/V030_WS04_ja.md)。WS-05 FIX02のG02は4環境CIで合格。RC1は4環境CIと再現性検証に合格したが、マージ後レビューでZIPメンバー外バイトの検証漏れが判明。RC2では検証済みスナップショットを正規再構築し、全バイト一致を必須とする。[RC2修正・検証ガイド](docs/V030_WS06_RC2_ja.md)。RC2の最終承認は独立AssessmentおよびRC2のCIを確認して行う。ソースZIPは改行変換禁止、UTF-8順序、固定メタデータ、非圧縮で生成。以下は過去の工程記録。
+**Version 0.3.0 — Certificate Fault Injection Lab**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
 
+> **試験専用（TEST ONLY）**。本番CAや一般的なRFC 5280完全検証器、実機の自動更新・復旧制御器ではありません。ラボCAをシステム信頼ストアへ登録せず、実運用の鍵や証明書を持ち込まず、インターネットに公開しないでください。異常生成は既定で無効です。
 
-## v0.3.0 開発途中成果物 — WS-05 FIX02
+## 主な機能
 
-日本語Windowsの `mklink /J` 出力をバイナリ取得に統一しました。実Junction拒否の試験と厳格CIの条件を維持します。[修正仕様・再実行手順](docs/V030_WS05_FIX02_ja.md)。ランタイムは0.2.2のまま。G02は実機・CI実績待ちです。
+| 機能 | 内容 |
+|---|---|
+| 正常PKI | 共通Root／複数中間CA、直接発行、P-256、外部CSR、client/server/dual、URI/DNS/IP SAN、秒単位の期限設定 |
+| 発行・世代管理 | DUT／Peerの独立発行・更新、同一鍵／鍵更新、固定世代参照、任意時刻検証、疑似失効 |
+| 異常生成 | 24プロファイル、Scenario／Run、固定正常スナップショット、独立Inspector、REST 12操作・CLI 11コマンド |
+| 出力・認可 | DUT／Peer別ZIP、Leaf秘密鍵の独立認可と監査、スコープ付きトークン、DB分離 |
+| 配布品質 | 再現可能なソースZIP、SHA-256 Manifest、全バイト厳格検証、4環境CI |
 
-## v0.3.0 開発途中成果物 — WS-05 FIX01
+## インストール・起動
 
-Windows結合試験ログで検出されたTLS切断判定・古いPythonキャッシュ・リンク権限の問題に対応。[修正報告・実行手順](docs/V030_WS05_FIX01_ja.md)。ランタイムは0.2.2のまま。G02はCI実績待ち。
+新規checkoutまたは承認済みGitHub Releaseの `x509-provisioning-lab_v0.3.0_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
-## v0.3.0 開発途中成果物 — WS-05（履歴）
-
-実HTTP/HTTPS、24種類の出力証明書による外部検証、mTLS、並行・強制終了、旧版実データ互換性を検証。Linuxで263件中261件成功・失敗0件・Windows実Junction 2件skip。G02最終判定は4環境CIの実行結果待ちです。[WS-05報告・検証手順](docs/V030_WS05_ja.md)。今回のnative TLSはKU異常を許容したため、digitalSignature必須ポリシーの有無を区別します。正式版はWS-06。
-
-## v0.3.0 開発途中成果物 — WS-04
-
-24種類の異常生成をREST API・CLIから操作可能。`X509LAB_ENABLE_FAULTS=1` で明示有効化し、異常操作・秘密鍵出力を独立認可します。DUT/Peer別ZIP、監査、Readiness対応済み。[操作・実装・試験報告](docs/V030_WS04_ja.md)。正式版はWS-06、結合試験と独立Assessmentは未実施。
-
-## v0.3.0 開発途中成果物 — WS-03
-
-異常生成カタログ全24種類を内部エンジンで実装。Root期限切れ、署名値のみの異常、CA属性不正、階層制約超過、未知critical拡張、新旧世代混在の6種類を追加しました。WS-02の既存Runも再検査・内部鍵組立可能。正常APIと両DBスキーマを維持し、公開REST/CLI・ZIP/鍵出力はWS-04予定です。[WS-03実装・試験報告](docs/V030_WS03_ja.md)を参照してください。
-
-## v0.3.0 開発途中成果物 — WS-02
-
-18種類のCore Fault生成、正常スナップショット、独立Inspector、Runの原子的公開・再送を実装。残り6種類はWS-03、公開HTTP/CLI・ZIP/鍵出力はWS-04予定。正常系DB/APIは変更していません。[WS-02実装・試験報告](docs/V030_WS02_ja.md)を参照してください。
-
-## v0.3.0 開発途中成果物 — WS-01
-
-Faultカタログ、厳格なScenarioモデル、固定世代参照、独立SQLite／Run保存、冪等性・認可基盤を実装。異常証明書の生成器・公開REST API／CLIは未接続です。正常系DBスキーマ2と既存API契約は維持しています。[WS-01実装・テスト報告](docs/V030_WS01_ja.md)を参照。
-
-## v0.3.0 開発途中成果物 — WS-00
-
-QA-01（空SAN拡張CSRの拒否）を修正。SAN拡張なしのCSRは従来どおり許容。正式v0.3.0ではなく、ランタイム・APIのバージョンはWS-06まで0.2.2を維持します。Fault Injectionは未実装です。[実装・品質ゲート](docs/V030_WS00_ja.md)を参照。
-
-## v0.2.2 — Normal Profile Validation
-
-通常発行、外部CSR、更新、検証、発行/更新再送のSAN構文検証を共通化しました。既存データは上書きせず、不正な旧SANは正常検証・再送で拒否します。DBスキーマの変更はありません。[正常プロファイル・更新手順](docs/V022_NORMAL_PROFILE_ja.md)、[テスト報告](docs/V022_TEST_REPORT_ja.md)を参照してください。
-
-## v0.2.1 — Reliability & Validation Hardening（旧リリース）
-
-v0.2.0の独立Assessmentで指摘されたAS-01～AS-10を対象とした保守版です。[修正仕様・更新手順](docs/V021_HARDENING_ja.md)と[テスト報告](docs/V021_TEST_REPORT_ja.md)を参照してください。APIの基本パスとDBスキーマを維持し、`/ready`を追加しました。
-
-共通Root CA配下の複数中間CA、DUT/Peer証明書セット、外部CSR、発行API、更新・世代管理に対応しました。新機能の起動・操作手順は **[v0.2 クイックスタート](docs/V2_QUICKSTART_ja.md)** を参照してください。下記は従来のv0.1互換CLIの説明です。
-
-開発・結合試験で使う**ローカルX.509証明書発行ツール**です。暗号化されたCA秘密鍵・主体の秘密鍵の生成、CSR作成、X.509 v3証明書の発行、模擬インストール、検証、失効模擬に対応します。
-
-**試験専用**です。公的に信頼される認証局でも、本番の鍵管理基盤でもありません。
-
-## 推奨実行（Windows / Python 3.13）
-
-展開したフォルダでPowerShellを開きます。
+Windows PowerShellでリポジトリ直下から実行します。
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe run_tests.py
-.\.venv\Scripts\python.exe run_x509lab.py demo --root example
-.\.venv\Scripts\python.exe run_x509lab.py verify-demo --root example
-explorer.exe .\artifacts\example
+$py = '.\.venv\Scripts\python.exe'
+& $py -m pip install -r requirements.txt
+& $py run_x509lab_v2.py --version
+& $py run_tests.py
 ```
 
-`demo`実行時にはCA用と主体秘密鍵用の**別々のパスフレーズ**を入力します。検証時は主体秘密鍵用の値を入力してください。
+バージョンは `0.3.0` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
 
-## 任意の主体の証明書を作成
+### 正常発行
+
+[正常系クイックスタート](docs/V2_QUICKSTART_ja.md)に従い、試験用パスフレーズとAPIトークンを設定してから `& $py run_server.py` を実行します。既定は `127.0.0.1:8000` です。
+
+- `http://127.0.0.1:8000/docs` — Swagger UI（標準資材はCDNから取得）
+- `/openapi.json` — OpenAPI JSON
+- `/api/v1/health` — 生存確認・バージョン
+- `/api/v1/ready` — DB・成果物のReadiness
+
+業務APIはBearer認証が必要です。正常なDUT／Peerを発行し、証明書セットの取得・更新・検証を行えます。[正常系API契約](docs/V2_API.md)を参照してください。
+
+### 異常証明書を生成
+
+正常なDUT／Peerセットを準備し、サーバ用PowerShellで明示的に有効化します（既存の秘密情報を設定済みとします）。
 
 ```powershell
-$py = '.\.venv\Scripts\python.exe'
-& $py run_x509lab.py init-ca --root sample
-& $py run_x509lab.py new-identity --root sample --subject-id application-a
-& $py run_x509lab.py issue --root sample --subject-id application-a
-& $py run_x509lab.py provision --root sample --subject-id application-a
-& $py run_x509lab.py verify --root sample --subject-id application-a
+$env:X509LAB_ENABLE_FAULTS = '1'
+& $py run_server.py
 ```
 
-すべての出力は `artifacts/sample/` 以下です。生成した秘密鍵の暗号化だけでは、共有・公開してよいという意味にはなりません。フォルダ全体をGit管理・ZIP配布しないでください。
+認証済み `GET /api/v1/fault-catalog` でカタログを取得できます。[異常系操作ガイド](docs/V030_WS04_ja.md)の例に従ってScenarioを作成し、Run、検査、side別出力を行います。秘密鍵付き出力には独立した許可が必要です。異常生成が不要な場合は有効化せずに起動してください。
 
-## 注意事項
+`FIXTURE_READY`／`INTENDED_FAULT_CONFIRMED` は異常fixtureの準備・検査成功であり、実機DUT試験の合格ではありません。KU、Root期限、疑似失効などのTLS拒否結果は相手の検証ポリシーに依存します。実機の自動更新・適用・ロールバック、RTC異常・更新通信断、汎用TLS相手シミュレータ、専用Web GUIは未実装です。
 
-- 暗号処理は実際に行いますが、証明書チェーンの一般的な完全検証器ではありません。
-- 失効はローカルの拒否リストで再現し、CRL/OCSPは提供しません。
-- 対象証明書はテスト用のURI型SANです。一般的なWebサーバー用のDNS SANは生成しません。
-- P-256 / ECDSA-SHA256、`clientAuth` と `serverAuth` の両EKUを用いる固定の試験用プロファイルです。
-- ソースだけの再配布は `python scripts/package_source.py` を使用します。`artifacts/`を配布ZIPに含めません。
+## 配布ZIPの確認・作成
 
-英語の[README](README.md)と[セキュリティ上の注意](SECURITY.md)も参照してください。
+承認済みGitHub ReleaseのSHA-256と取得したZIPを比較してから展開します。信頼済みcheckoutのスクリプトで検証・作成できます。
+
+```powershell
+& $py scripts/verify_archive.py PATH_TO_ZIP --canonical
+& $py scripts/package_source.py --out-dir ../release-output
+```
+
+`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価の承認後に行います。[正式版公開手順](docs/V030_FINAL_RELEASE_ja.md)参照。
+
+## ドキュメント
+
+| 資料 | 内容 |
+|---|---|
+| [正常系クイックスタート](docs/V2_QUICKSTART_ja.md) | Lab構築、DUT／Peer発行、更新 |
+| [正常API契約](docs/V2_API.md)／[設計](docs/V2_DESIGN.md) | API・CLI・DB・認可 |
+| [異常系API／CLI](docs/V030_WS04_ja.md) | 24プロファイルの生成・検査・出力 |
+| [結合試験報告](docs/V030_WS05_ja.md) | ネイティブTLS、互換性、試験範囲 |
+| [RC2修正記録](docs/V030_WS06_RC2_ja.md) | ZIP厳格検証・回帰試験 |
+| [正式版公開手順](docs/V030_FINAL_RELEASE_ja.md) | CI、証跡、公開ゲート |
+| [旧CLI操作](docs/LEGACY_QUICKSTART_ja.md) | v0.1互換の直接発行 |
+
+旧版から移行する場合はサーバ停止後、DBと対応する成果物をまとめて安全な場所へバックアップしてください。正常DB Schema 2／Fault DB Schema 1は維持しています。ダウングレードは保証しません。[既存版からの移行注意](docs/V022_NORMAL_PROFILE_ja.md)も参照してください。
+
+旧工程の記録は[リリースノート](RELEASE_NOTES.md)と `docs/` に保存しています。過去の報告に記載された版番号やHOLD判定は当時の状態です。生成された `artifacts/`、秘密鍵、トークン、DBはGitへ登録しないでください。
+
+[MIT License](LICENSE) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)

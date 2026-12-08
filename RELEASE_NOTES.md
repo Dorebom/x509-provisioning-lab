@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.3.0 — Certificate Fault Injection Lab
+
+Final-format release build; publication is gated by the final commit CI and independent approval (see the [release procedure](docs/V030_FINAL_RELEASE_ja.md)).
+
+- Includes normal Multi-CA issuance, external CSR, renewal, immutable generations, verification and lab-local revocation; all 24 fault profiles, 12 REST operations, 11 CLI commands, scoped opt-in and audited side-specific exports.
+- Retains the RC2 full-byte canonical archive verification and the runtime/API version 0.3.0, generator ID, normal schema 2 and fault schema 1. No runtime code or DB schema changes from RC2.
+- Release-format ZIP/receipt omit the candidate suffix; final CI rejects candidate evidence, checks actual canonical archives and receipts from each matrix job, and saves the verified source package. A build receipt requires external release approval.
+- Rewrite English/Japanese README around current capabilities; retain historical reports and move the legacy CLI quick starts into `docs/`. Automated device credential application/rollback and RTC/network fault scenarios are future work.
+
 ## v0.3.0 RC2 — Canonical Archive Verification Hardening (2026-12-06)
 
 - Address the post-merge PR #1 review: reject non-member bytes and noncanonical local/central metadata using exact byte comparison against canonical reserialization.
