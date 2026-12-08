@@ -22,8 +22,11 @@ BASE = Path(__file__).resolve().parents[1]
 ROOT_NAME = "x509-provisioning-lab"
 VERSION = "0.3.0"
 TARGET_RELEASE = VERSION
-WORK_PACKAGE = "WS06_RC1"
-PACKAGE_STEM = f"{ROOT_NAME}_v{VERSION}_RC1"
+WORK_PACKAGE = "WS06_FINAL"
+PACKAGE_STEM = f"{ROOT_NAME}_v{VERSION}"
+# Build metadata is not independent approval; the same bytes are published only
+# after external gates pass. Do not rewrite a tested ZIP to mark it approved.
+REVIEW_STATUS = "EXTERNAL_APPROVAL_REQUIRED"
 TOP_LEVEL = {
     ".gitignore", ".gitattributes", "README.md", "README_ja.md", "LICENSE", "SECURITY.md",
     "CONTRIBUTING.md", "GITHUB_SETUP.md", "RELEASE_NOTES.md",
@@ -89,6 +92,21 @@ def collect() -> list[tuple[str, bytes]]:
     return sorted(entries, key=lambda entry: entry[0].encode("utf-8"))
 
 
+def write_canonical_zip(target, entries: list[tuple[str, bytes]]) -> None:
+    """Serialize source members with the canonical-stored-v1 byte layout.
+
+    Both producer and strict verifier use this routine. The target is a path
+    or a seekable binary stream; names are relative to ROOT_NAME. No content
+    validation is performed here; callers must validate their member set.
+    """
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_STORED) as archive:
+        for name, data in sorted(entries, key=lambda entry: entry[0].encode("utf-8")):
+            info = zipfile.ZipInfo(f"{ROOT_NAME}/{name}", date_time=(2026, 12, 6, 0, 0, 4))
+            info.create_system = 3
+            info.external_attr = (stat.S_IFREG | 0o644) << 16
+            archive.writestr(info, data, compress_type=zipfile.ZIP_STORED)
+
+
 def package(out_dir: Path) -> dict:
     out_dir = out_dir.resolve()
     if out_dir == BASE or out_dir.is_relative_to(BASE):
@@ -99,16 +117,10 @@ def package(out_dir: Path) -> dict:
     if len({name.casefold() for name, _ in entries}) != len(entries):
         raise ValueError('CASE_COLLISION')
     entries.append(("MANIFEST.sha256", manifest))
-    entries.sort(key=lambda entry: entry[0].encode("utf-8"))
     output = out_dir / f"{PACKAGE_STEM}_SOURCE.zip"
     tmp = output.with_suffix(".zip.tmp")
     try:
-        with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_STORED) as archive:
-            for name, data in entries:
-                info = zipfile.ZipInfo(f"{ROOT_NAME}/{name}", date_time=(2026, 12, 6, 0, 0, 4))
-                info.create_system = 3
-                info.external_attr = (stat.S_IFREG | 0o644) << 16
-                archive.writestr(info, data, compress_type=zipfile.ZIP_STORED)
+        write_canonical_zip(tmp, entries)
         os.replace(tmp, output)
     finally:
         tmp.unlink(missing_ok=True)
@@ -124,7 +136,7 @@ def package(out_dir: Path) -> dict:
         "runtime_artifacts_included": False,
         "private_keys_included": False,
         "usage": "TEST_ONLY",
-        "review_status": "RELEASE_CANDIDATE",
+        "review_status": REVIEW_STATUS,
         "archive_format": "canonical-stored-v1",
         "target_release": TARGET_RELEASE,
         "work_package": WORK_PACKAGE,

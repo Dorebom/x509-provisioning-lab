@@ -1,14 +1,21 @@
-"""Check a public source ZIP: safe members, manifest exact coverage and hashes."""
+"""Check source ZIP integrity; --canonical also requires exact serialized bytes."""
 from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import posixpath
 import re
 import sys
 import zipfile
 from pathlib import Path
+
+# Keep direct-script and package imports working without changing sys.path.
+if __package__:
+    from .package_source import write_canonical_zip
+else:
+    from package_source import write_canonical_zip
 
 PREFIX = "x509-provisioning-lab/"
 CANONICAL_TOP={'.gitignore','.gitattributes','README.md','README_ja.md','LICENSE','SECURITY.md','CONTRIBUTING.md','GITHUB_SETUP.md','RELEASE_NOTES.md','pyproject.toml','requirements.txt','run_tests.py','run_x509lab.py','run_server.py','run_x509lab_v2.py','run_tests_v2.py'}
@@ -27,7 +34,10 @@ def digest(data: bytes) -> str:
 
 
 def verify(path: Path, *, canonical=False) -> dict:
-    with zipfile.ZipFile(path) as archive:
+    # Parse, compare and hash the same immutable snapshot. Reopening the path
+    # after validation could report a digest for different bytes.
+    raw = path.read_bytes()
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         info = archive.infolist()
         names = [x.filename for x in info]
         if len(names) != len(set(names)):
@@ -74,8 +84,16 @@ def verify(path: Path, *, canonical=False) -> dict:
                 raise ValueError(f"PRIVATE_MATERIAL_OR_TOKEN:{name}")
         if canonical and not CANONICAL_REQUIRED <= set(bare):
             raise ValueError("REQUIRED_SOURCE_MISSING:"+str(sorted(CANONICAL_REQUIRED-set(bare))))
+        if canonical:
+            # zipfile accepts self-extracting prefixes, trailing bytes and
+            # gaps, and does not expose every local-header field. The member
+            # checks above are necessary but cannot cover those bytes.
+            rebuilt = io.BytesIO()
+            write_canonical_zip(rebuilt, [*bare.items(), ("MANIFEST.sha256", manifest)])
+            if rebuilt.getvalue() != raw:
+                raise ValueError("NONCANONICAL_ZIP_BYTES")
         return {"schema": "x509lab.archive-validation/v1", "status": "PASS",
-                "zip_sha256": digest(path.read_bytes()), "member_count": len(names),
+                "zip_sha256": digest(raw), "member_count": len(names),
                 "manifest_entries": len(rows), "runtime_artifacts_included": False}
 
 

@@ -17,7 +17,7 @@ This project creates **test credentials**. It is intentionally not a public trus
 - Public trust, registration authority operations, HSM/TPM-backed key isolation
 - Production-grade certificate policy and path validation, CRL/OCSP publication
 - Key escrow, remote production enrollment, factory line separation, multi-operator approvals
-- Concurrent issuance coordination, transactional database or crash-safe rotation
+- Production-grade distributed issuance coordination or crash-safe device credential rotation (the local test repositories do use SQLite transactions and integrity checks)
 - Hardened security isolation against malicious users sharing the same host
 
 The CA signing private key and subject private keys currently reside on the same host in different subdirectories. This reflects a **simulated** provisioning environment, not a real security boundary.
@@ -26,7 +26,7 @@ The CA signing private key and subject private keys currently reside on the same
 
 - `artifacts/` contains encrypted private keys and should never enter version control or a GitHub upload.
 - The `.gitignore` excludes generated artifacts, but .gitignore alone does **not** protect against `git add -f`, manual ZIP creation or accidental file placement elsewhere.
-- Use `python scripts/package_source.py`, which applies a source-file allowlist and scans for credential-like content.
+- Use `python scripts/package_source.py`, which applies a source-file allowlist and scans for credential-like content. Verify a candidate with `python scripts/verify_archive.py PATH_TO_ZIP --canonical` (RC2 and later): canonical reserialization must match the complete input bytes, including local headers and archive boundaries. The legacy mode without `--canonical` is not a release gate. This is structural/content integrity, not publisher authentication or a guarantee that all possible secrets are absent; compare a trusted external SHA-256 or signature as well. Only process appropriately sized source archives from trusted origins. A generated final-format receipt is not independent release approval; use the approved commit and release evidence as described in the [final release guide](docs/V030_FINAL_RELEASE_ja.md).
 - Treat passphrases and generated key files as sensitive even though they are intended for testing.
 - Interactive hidden prompts are preferred. Environment-variable secrets are suitable only for isolated throwaway CI fixtures.
 
