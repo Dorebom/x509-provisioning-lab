@@ -1,6 +1,6 @@
-"""WS-01 independent metadata repository. Trusted internal callers only.
+"""WS-02 independent metadata repository. Trusted internal callers only.
 
-No certificate issuance, observation, activation or rollback occurs here.
+No certificate issuance, device activation or rollback occurs here.
 No Normal/Fault transaction is held while a Lifecycle transaction runs.
 An existing incomplete repository is never recreated. OS user is the boundary.
 """
@@ -20,8 +20,8 @@ DB_NAME = 'lifecycle.sqlite3'
 RESERVED = {'v2-repository','fault-repository','lifecycle-repository','exports'}
 MEMBERS = {DB_NAME, DB_NAME+'-journal', DB_NAME+'-wal', DB_NAME+'-shm'}
 # Declared once for creation and exact schema validation (including indexes and
-# immutability triggers). No migrations until a separately reviewed schema.
-DDL = (
+# immutability triggers). Keep the exact WS-01 schema for a checked migration.
+LEGACY_DDL = (
     """CREATE TABLE deployments(lab TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('leaf','issuer')),logical TEXT NOT NULL,
         desired_id TEXT,confirmed_id TEXT,candidate_id TEXT,health TEXT NOT NULL CHECK(health IN ('UNINITIALIZED','CONFIRMED','UNKNOWN','BLOCKED')),
         revision INTEGER NOT NULL CHECK(revision>=0),fence INTEGER NOT NULL CHECK(fence>=0),observed_fp TEXT,observed_at TEXT,
@@ -56,13 +56,34 @@ DDL = (
     "CREATE TRIGGER terminal_no_update BEFORE UPDATE ON operations WHEN OLD.state IN ('FAILED','SUCCEEDED','ROLLED_BACK') BEGIN SELECT RAISE(ABORT,'terminal operation'); END",
 )
 
+# WS-02 additions are isolated from Normal/Fault DBs. No historical rows are rewritten.
+ADDITIONAL_DDL = (
+    """CREATE TABLE generation_snapshots(lab TEXT NOT NULL,kind TEXT NOT NULL,logical TEXT NOT NULL,
+        latest_id TEXT NOT NULL,snapshot_hash TEXT NOT NULL,observation_mode TEXT NOT NULL CHECK(observation_mode IN ('SIMULATED','ISSUER_SELECTION')),
+        PRIMARY KEY(lab,kind,logical),FOREIGN KEY(lab,kind,logical) REFERENCES deployments(lab,kind,logical))""",
+    """CREATE TABLE clocks(lab TEXT NOT NULL,run_id TEXT NOT NULL,evaluation_at TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>=0),
+        trusted INTEGER NOT NULL CHECK(trusted IN (0,1)),PRIMARY KEY(lab,run_id))""",
+    """CREATE TABLE clock_events(seq INTEGER PRIMARY KEY,lab TEXT NOT NULL,run_id TEXT NOT NULL,actor TEXT NOT NULL,
+        revision INTEGER NOT NULL,real_at TEXT NOT NULL,evaluation_at TEXT NOT NULL,trusted INTEGER NOT NULL CHECK(trusted IN (0,1)),
+        FOREIGN KEY(lab,run_id) REFERENCES clocks(lab,run_id),UNIQUE(lab,run_id,revision))""",
+    """CREATE TABLE generation_receipts(actor TEXT NOT NULL,lab TEXT NOT NULL,action TEXT NOT NULL,key_hash TEXT NOT NULL,request_hash TEXT NOT NULL,
+        response TEXT NOT NULL,PRIMARY KEY(actor,lab,action,key_hash))""",
+    "CREATE TRIGGER clock_events_no_update BEFORE UPDATE ON clock_events BEGIN SELECT RAISE(ABORT,'immutable clock event'); END",
+    "CREATE TRIGGER clock_events_no_delete BEFORE DELETE ON clock_events BEGIN SELECT RAISE(ABORT,'immutable clock event'); END",
+    "CREATE TRIGGER generation_receipts_no_update BEFORE UPDATE ON generation_receipts BEGIN SELECT RAISE(ABORT,'immutable generation receipt'); END",
+    "CREATE TRIGGER generation_receipts_no_delete BEFORE DELETE ON generation_receipts BEGIN SELECT RAISE(ABORT,'immutable generation receipt'); END",
+)
+DDL = LEGACY_DDL + ADDITIONAL_DDL
+
 def _schema(c):
     return {tuple(row) for row in c.execute("SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL")}
 
-with sqlite3.connect(':memory:') as _reference:
-    for _sql in DDL: _reference.execute(_sql)
+from contextlib import closing
+with closing(sqlite3.connect(':memory:')) as _reference:
+    for _sql in LEGACY_DDL: _reference.execute(_sql)
+    EXPECTED_LEGACY_SCHEMA = _schema(_reference)
+    for _sql in ADDITIONAL_DDL: _reference.execute(_sql)
     EXPECTED_SCHEMA = _schema(_reference)
-_reference.close()
 
 @dataclass(frozen=True)
 class LifecycleLimits:
@@ -116,7 +137,28 @@ class LifecycleStore:
                 c.execute(f'PRAGMA user_version={SCHEMA}')
                 c.commit()
             sync_dir(self.base); sync_dir(self.artifacts)
+        self._migrate()
         self.check_integrity()
+
+    def _migrate(self):
+        # Only the exact, healthy WS-01 schema is eligible. BEGIN IMMEDIATE
+        # serializes simultaneous openers; failure rolls back the whole migration.
+        with self._connect(create=True) as c:
+            c.execute('BEGIN IMMEDIATE')
+            try:
+                version=c.execute('PRAGMA user_version').fetchone()[0]
+                if version==1:
+                    require(_schema(c)==EXPECTED_LEGACY_SCHEMA,'LC_NOT_READY','Unknown legacy lifecycle schema',503)
+                    self._check_journal(c,legacy=True)
+                    for sql in ADDITIONAL_DDL:c.execute(sql)
+                    c.execute(f'PRAGMA user_version={SCHEMA}')
+                    self._check_journal(c,legacy=False)
+                else:
+                    require(version==SCHEMA and _schema(c)==EXPECTED_SCHEMA,'LC_NOT_READY','Lifecycle schema mismatch',503)
+                c.commit()
+            except BaseException:
+                if c.in_transaction:c.rollback()
+                raise
 
     def _layout(self):
         _guard(self.base)
@@ -159,26 +201,38 @@ class LifecycleStore:
 
     def check_integrity(self):
         with self._transaction(write=True) as c:
-            require([r[0] for r in c.execute('PRAGMA quick_check')]==['ok'] and not c.execute('PRAGMA foreign_key_check').fetchone(),
-                    'LC_NOT_READY','Lifecycle SQLite integrity failure',503)
-            # WS-01 never assigns an applied certificate or issues one. Validate
-            # basic journal invariants so incomplete metadata fails closed.
-            missing=c.execute("""SELECT 1 FROM operations o WHERE NOT EXISTS(SELECT 1 FROM idempotency i WHERE i.op_id=o.op_id AND i.lab=o.lab)
-                OR NOT EXISTS(SELECT 1 FROM events e WHERE e.op_id=o.op_id AND e.lab=o.lab AND e.kind=o.kind AND e.logical=o.logical AND e.to_state=o.state AND e.seq=(SELECT max(seq) FROM events WHERE op_id=o.op_id))""").fetchone()
-            require(missing is None,'LC_NOT_READY','Incomplete operation journal',503)
-            missing=c.execute("""SELECT 1 FROM deployments d WHERE NOT EXISTS(SELECT 1 FROM policies p WHERE p.lab=d.lab AND p.kind=d.kind AND p.logical=d.logical)
-                OR NOT EXISTS(SELECT 1 FROM events e WHERE e.lab=d.lab AND e.kind=d.kind AND e.logical=d.logical AND e.op_id IS NULL AND e.reason='CREATED')""").fetchone()
-            require(missing is None,'LC_NOT_READY','Incomplete target journal',503)
+            self._check_journal(c,legacy=False)
+        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS02','execution_available':False}
+
+    def _check_journal(self,c,*,legacy):
+        require([r[0] for r in c.execute('PRAGMA quick_check')]==['ok'] and not c.execute('PRAGMA foreign_key_check').fetchone(),
+                'LC_NOT_READY','Lifecycle SQLite integrity failure',503)
+        # WS-01 never assigns an applied certificate or issues one. Validate
+        # basic journal invariants so incomplete metadata fails closed.
+        missing=c.execute("""SELECT 1 FROM operations o WHERE NOT EXISTS(SELECT 1 FROM idempotency i WHERE i.op_id=o.op_id AND i.lab=o.lab)
+            OR NOT EXISTS(SELECT 1 FROM events e WHERE e.op_id=o.op_id AND e.lab=o.lab AND e.kind=o.kind AND e.logical=o.logical AND e.to_state=o.state AND e.seq=(SELECT max(seq) FROM events WHERE op_id=o.op_id))""").fetchone()
+        require(missing is None,'LC_NOT_READY','Incomplete operation journal',503)
+        missing=c.execute("""SELECT 1 FROM deployments d WHERE NOT EXISTS(SELECT 1 FROM policies p WHERE p.lab=d.lab AND p.kind=d.kind AND p.logical=d.logical)
+            OR NOT EXISTS(SELECT 1 FROM events e WHERE e.lab=d.lab AND e.kind=d.kind AND e.logical=d.logical AND e.op_id IS NULL AND e.reason='CREATED')""").fetchone()
+        require(missing is None,'LC_NOT_READY','Incomplete target journal',503)
+        if legacy:
             require(not c.execute("SELECT 1 FROM deployments WHERE desired_id IS NOT NULL OR confirmed_id IS NOT NULL OR candidate_id IS NOT NULL OR observed_fp IS NOT NULL OR observed_at IS NOT NULL OR health='CONFIRMED' OR fence<>0").fetchone(),
                     'LC_NOT_READY','WS-01 cannot contain applied certificates',503)
-            require(not c.execute("SELECT 1 FROM operations WHERE result_id IS NOT NULL OR state NOT IN ('REQUESTING','RETRY_WAIT','UNKNOWN','RECOVERY_REQUIRED','FAILED')").fetchone(),
-                    'LC_NOT_READY','Unexpected execution state in WS-01',503)
-            require(not c.execute("SELECT 1 FROM events e JOIN operations o ON e.op_id=o.op_id WHERE e.lab<>o.lab OR e.kind<>o.kind OR e.logical<>o.logical").fetchone(),
-                    'LC_NOT_READY','Event target mismatch',503)
-            require(not c.execute("SELECT 1 FROM idempotency i JOIN operations o ON i.op_id=o.op_id WHERE i.lab<>o.lab OR i.actor<>o.normal_actor OR i.action<>o.action").fetchone(),
-                    'LC_NOT_READY','Idempotency target mismatch',503)
-        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS01','execution_available':False}
-
+        else:
+            require(not c.execute("""SELECT 1 FROM deployments d LEFT JOIN generation_snapshots s USING(lab,kind,logical)
+                WHERE d.fence<>0 OR (s.lab IS NULL AND (d.desired_id IS NOT NULL OR d.confirmed_id IS NOT NULL OR d.candidate_id IS NOT NULL OR d.observed_fp IS NOT NULL OR d.observed_at IS NOT NULL OR d.health='CONFIRMED'))
+                OR (s.lab IS NOT NULL AND (d.confirmed_id IS NULL OR d.desired_id IS NULL OR d.desired_id<>d.confirmed_id OR d.observed_fp IS NULL OR d.observed_at IS NULL OR d.health='UNINITIALIZED' OR (d.kind='leaf' AND (d.candidate_id IS NOT NULL OR s.observation_mode<>'SIMULATED')) OR (d.kind='issuer' AND s.observation_mode<>'ISSUER_SELECTION')))""").fetchone(),
+                'LC_NOT_READY','Invalid generation journal',503)
+            require(not c.execute("""SELECT 1 FROM generation_snapshots s WHERE NOT EXISTS(SELECT 1 FROM events e WHERE e.lab=s.lab AND e.kind=s.kind AND e.logical=s.logical AND e.reason='REGISTERED')""").fetchone(),
+                'LC_NOT_READY','Missing registration journal',503)
+            require(not c.execute("""SELECT 1 FROM clocks k WHERE NOT EXISTS(SELECT 1 FROM clock_events e WHERE e.lab=k.lab AND e.run_id=k.run_id AND e.revision=k.revision AND e.evaluation_at=k.evaluation_at AND e.trusted=k.trusted)""").fetchone(),
+                'LC_NOT_READY','Incomplete clock journal',503)
+        require(not c.execute("SELECT 1 FROM operations WHERE result_id IS NOT NULL OR state NOT IN ('REQUESTING','RETRY_WAIT','UNKNOWN','RECOVERY_REQUIRED','FAILED')").fetchone(),
+                'LC_NOT_READY','Unexpected execution state in WS-01',503)
+        require(not c.execute("SELECT 1 FROM events e JOIN operations o ON e.op_id=o.op_id WHERE e.lab<>o.lab OR e.kind<>o.kind OR e.logical<>o.logical").fetchone(),
+                'LC_NOT_READY','Event target mismatch',503)
+        require(not c.execute("SELECT 1 FROM idempotency i JOIN operations o ON i.op_id=o.op_id WHERE i.lab<>o.lab OR i.actor<>o.normal_actor OR i.action<>o.action").fetchone(),
+                'LC_NOT_READY','Idempotency target mismatch',503)
     def _event(self,c,target,actor,to_state,reason,*,op_id=None,from_state=None,evaluation_at=None,evidence=None):
         c.execute('INSERT INTO events(op_id,lab,kind,logical,actor,from_state,to_state,reason,real_at,evaluation_at,public_evidence_sha256) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
                   (op_id,*target.key(),actor,from_state,to_state,reason,iso(now()),evaluation_at,evidence))

@@ -38,6 +38,8 @@ Validation checks a pinned, single-root test certificate chain, expected critica
 
 Do not attach live keys, passphrases or private user data to a public issue. Use the repository's private vulnerability reporting feature, when available, or contact the repository maintainer through an appropriate private channel. The maintainer should configure a real contact method before publishing.
 
-## Lifecycle WS-01 development boundary
+## Lifecycle WS-02 development boundary
 
 Disabled by default. `lifecycle_access` is separate from fault and private export. Readiness only over HTTP and CLI; no public lifecycle mutations yet. Local trusted code uses typed metadata and scoped gateway methods; no credential payloads are stored. The SQLite file is not encrypted or tamper-proof against the OS user. Preserve incomplete repositories for manual inspection. No real-device control.
+
+WS-02 validates normal certificate references, uses explicit simulated observation, and records certificate selection and evaluation times. Simulated observations are not proof of possession or real-device evidence; no public mutation endpoints. Normal/Lifecycle database transactions do not overlap; future renewal must revalidate the selected objects inside its own transaction. A historical simulated time cannot authorize use of a recorded revoked object or a not-yet-valid real-time issuer. Stop and back up the repository before the checked lifecycle-only schema 1 to 2 upgrade.

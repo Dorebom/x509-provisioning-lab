@@ -85,7 +85,7 @@ class Foundation(unittest.TestCase):
             self.assertEqual(c.post('/api/v1/lifecycle/labs/lab/targets/leaf/dut/renewals',headers=headers(ADMIN),json={}).status_code,404)
             self.assertFalse(c.get(PATH,headers=headers(ADMIN)).json()['execution_available'])
     def test_schema_and_no_normal_change(self):
-        n=self.normal.store.db.read_bytes();s=self.store();self.assertEqual(s.check_integrity()['schema'],1);self.assertEqual(n,self.normal.store.db.read_bytes());self.assertFalse((self.artifacts/'fault-repository').exists())
+        n=self.normal.store.db.read_bytes();s=self.store();self.assertEqual(s.check_integrity()['schema'],2);self.assertEqual(n,self.normal.store.db.read_bytes());self.assertFalse((self.artifacts/'fault-repository').exists())
         with s._connect() as c:
             self.assertEqual(c.execute('PRAGMA foreign_keys').fetchone()[0],1);self.assertEqual(c.execute('PRAGMA synchronous').fetchone()[0],2);self.assertEqual(c.execute('PRAGMA busy_timeout').fetchone()[0],30000)
     def test_target_not_registered_or_confirmed(self):

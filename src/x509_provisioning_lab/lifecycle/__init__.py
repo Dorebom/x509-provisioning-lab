@@ -1,3 +1,3 @@
-"""Opt-in lifecycle foundation for disposable test labs (WS-01)."""
-SCHEMA = 1
-WORK_PACKAGE = 'WS01'
+"""Opt-in lifecycle validity and generation management (WS-02)."""
+SCHEMA = 2
+WORK_PACKAGE = "WS02"

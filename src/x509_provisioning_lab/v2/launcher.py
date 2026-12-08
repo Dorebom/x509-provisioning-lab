@@ -41,7 +41,7 @@ def main(argv=None):
     from ..fault.scope import fault_enabled
     add_commands(sub)
     from ..lifecycle.scope import lifecycle_enabled, LifecycleScope
-    lc=sub.add_parser('lifecycle',help='Opt-in Lifecycle foundation (WS-01)')
+    lc=sub.add_parser('lifecycle',help='Opt-in Lifecycle validity and generation management (WS-02)')
     lc_sub=lc.add_subparsers(dest='lifecycle_command',required=True)
     lc_ready=lc_sub.add_parser('ready');lc_ready.add_argument('--lab',required=True)
     s=sub.add_parser('serve',help='Run authenticated REST API');s.add_argument('--host',default='127.0.0.1');s.add_argument('--port',type=int,default=8000);s.add_argument('--allow-lan',action='store_true');s.add_argument('--tls-cert',type=Path);s.add_argument('--tls-key',type=Path)

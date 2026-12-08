@@ -1,5 +1,11 @@
 # Release notes
 
+## v0.4.0.dev2 — WS-02 Validity & Generation Management (development)
+
+- Add read-only X.509 validity snapshots, per-target thresholds, bounded isolated evaluation clocks, explicit simulated initial registration, candidate and active issuer selection, drift detection and acknowledgment.
+- Transactionally migrate the exact healthy Lifecycle schema 1 to 2 without rewriting existing journal rows. Normal schema 2 and Fault schema 1 unchanged.
+- All new mutations are trusted in-process only and scoped; no device writes, issuance/renewal orchestration, proof of possession or rollback. CI requires 362 tests and WS-02 evidence. See [WS-02](docs/V040_WS02_ja.md).
+
 ## v0.4.0.dev1 — WS-01 FIX01 (development)
 
 - Fix Windows test fixture SQLite connection lifetime; transaction context alone does not close the database handle.

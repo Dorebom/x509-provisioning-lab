@@ -144,7 +144,7 @@ print(json.dumps(s.issue('lab',Issue(**json.loads(sys.argv[2])),actor='operator'
             text=copied.read_text(encoding='utf-8')
             self.assertEqual(text.count(guard),1,'Fixture generator must remove exactly the QA-01 guard')
             copied.write_text(text.replace(guard,''),encoding='utf-8')
-            code=code.replace("assert __version__=='0.2.1'","assert __version__=='0.4.0.dev1'")
+            code=code.replace("assert __version__=='0.2.1'","assert __version__=='0.4.0.dev2'")
         body=self.body('old-empty',key_source='csr',san=[{'type':'URI','value':'urn:lab:old'}],**csr('old-empty',[],der=True));env={**os.environ,'PYTHONPATH':str(old/'src')};m=json.loads(subprocess.check_output([sys.executable,'-c',code,str(oldroot),json.dumps(body)],cwd=old,env=env,text=True,timeout=60));before=snapshot(oldroot);s=Service(Store(oldroot),PW)
         with self.client(s) as c:
             v=c.post(self.path(m)+'/verify',json={},headers=hdr());r=c.post(URL,json=body,headers=hdr(OP,'old-empty'));ex=c.get(self.path(m)+'/bundle',headers=hdr());ready=c.get(API+'/ready');self.assertEqual(ex.status_code,200);self.assertEqual(ready.status_code,200);self.assertEqual(snapshot(oldroot),before)

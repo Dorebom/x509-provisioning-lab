@@ -83,3 +83,22 @@ class Attempt(Strict):
             if parsed.isoformat().replace('+00:00','Z') != v:
                 raise ValueError('Expected canonical UTC seconds')
         return v
+
+class Registration(Strict):
+    object_id: ObjectId
+    expected_revision: int = Field(ge=0)
+    clock_id: Id | None = None
+
+class SimulatedObservation(Strict):
+    """Trusted adapter metadata only; not a device-originated proof of possession."""
+    target: Target
+    certificate: CertificateRef
+    mode: Literal['SIMULATED'] = 'SIMULATED'
+
+class CandidateSelection(Registration):
+    expected_snapshot: Hash
+
+class ReconcileSelection(Strict):
+    expected_revision: int = Field(ge=0)
+    expected_snapshot: Hash
+    clock_id: Id | None = None

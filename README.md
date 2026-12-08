@@ -2,11 +2,11 @@
 
 [日本語](README_ja.md) · [Release notes](RELEASE_NOTES.md) · [Security](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.4.0.dev1 — Certificate Lifecycle Lab / WS-01.** A Python toolkit for local, disposable X.509 issuance, provisioning and negative certificate tests. Create a test root, independent issuing CAs, DUT and peer credentials, and controlled invalid certificate fixtures. Use authenticated REST APIs, Swagger UI or local CLI commands.
+**Version 0.4.0.dev2 — Certificate Lifecycle Lab / WS-02.** A Python toolkit for local, disposable X.509 issuance, provisioning and negative certificate tests. Create a test root, independent issuing CAs, DUT and peer credentials, and controlled invalid certificate fixtures. Use authenticated REST APIs, Swagger UI or local CLI commands.
 
 > **TEST ONLY.** Not a production CA, a general RFC 5280 path validator, or a real-device lifecycle orchestrator. Never install lab roots in system-wide trust, use real credentials, or expose this service to the internet. Fault operations are disabled by default.
 
-> Development build: WS-01 provides an opt-in metadata repository and readiness only. No renewal, certificate installation, or rollback execution is enabled. See [WS-01](docs/V040_WS01_ja.md).
+> Development build: WS-02 adds certificate validity evaluation, isolated evaluation clocks, policy and explicit generation selection to the opt-in Lifecycle repository. Trusted in-process contracts only; HTTP/CLI readiness remains available. No lifecycle renewal, device installation, or rollback execution. See [WS-02](docs/V040_WS02_ja.md).
 
 ## What is available
 
@@ -16,6 +16,7 @@
 | Issuance and generations | Issue and renew DUT/peer certificates, reuse or rotate keys, pin historical generations, verify at an explicit time, simulate revocation |
 | Fault injection | 24 controlled fault profiles; immutable scenario/run references; independent inspection; 12 REST operations and 11 CLI commands |
 | Exports and access | Side-specific public bundles, separately authorized and audited leaf-key exports; scoped tokens; separate normal and fault storage |
+| Lifecycle (development) | Independent validity, simulated clocks, explicit initial simulated registration and issuer selection; no device proof or update execution |
 | Release integrity | Deterministic source ZIP, complete SHA-256 manifest, exact canonical ZIP verification; Windows/Linux CI matrix |
 
 ```mermaid
@@ -31,7 +32,7 @@ flowchart LR
 
 ## Install and run
 
-Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.4.0_WS01_FIX01_SOURCE.zip` from a reviewed development build. GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
+Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.4.0_WS02_SOURCE.zip` from a reviewed development build. GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
 
 Windows PowerShell, from the repository root:
 
@@ -52,7 +53,7 @@ python3 -m venv .venv
 .venv/bin/python run_tests.py
 ```
 
-The runtime version is `0.4.0.dev1`. Source execution is the recommended model; see the [legacy quick start](docs/LEGACY_QUICKSTART.md) for the direct-CA CLI.
+The runtime version is `0.4.0.dev2`. Source execution is the recommended model; see the [legacy quick start](docs/LEGACY_QUICKSTART.md) for the direct-CA CLI.
 
 ### Normal certificate API
 
@@ -79,7 +80,7 @@ python scripts/verify_archive.py PATH_TO_ZIP --canonical
 python scripts/package_source.py --out-dir ../release-output
 ```
 
-The strict verifier reconstructs the canonical ZIP from validated members and compares every byte. The receipt describes the build, not an independent approval. Only publish after reviewing the final commit's four test jobs, reproducible-release job and independent assessment. See the [historical v0.3.0 finalization guide](docs/V030_FINAL_RELEASE_ja.md); do not publish WS-01 as a final release. The deterministic ZIP excludes runtime credentials; do not use an ordinary archive of a working directory. SHA-256 / manifest verification does not authenticate the publisher by itself.
+The strict verifier reconstructs the canonical ZIP from validated members and compares every byte. The receipt describes the build, not an independent approval. Only publish after reviewing the final commit's four test jobs, reproducible-release job and independent assessment. See the [historical v0.3.0 finalization guide](docs/V030_FINAL_RELEASE_ja.md); do not publish WS-02 as a final release. The deterministic ZIP excludes runtime credentials; do not use an ordinary archive of a working directory. SHA-256 / manifest verification does not authenticate the publisher by itself.
 
 ## Documentation
 

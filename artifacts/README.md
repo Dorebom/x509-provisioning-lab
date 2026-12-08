@@ -8,6 +8,8 @@ All generated CA keys, subject keys, CSRs, certificates, provisioned copies, and
 
 The v0.2 service uses `artifacts/v2-repository/` for database and immutable artifact directories, and `artifacts/exports/` for CLI exports. Keep these out of Git. Do not use `v2-repository` or `exports` as a legacy lab root.
 
-## v0.4.0 WS-01
+## v0.4.0 WS-02
 
 `artifacts/lifecycle-repository/` is reserved for independent lifecycle metadata. Explicit opt-in creates it; an existing incomplete directory must be preserved and inspected, not reset. No certificate material belongs there.
+
+WS-02 upgrades an exact, healthy Lifecycle Schema 1 repository to Schema 2 transactionally. Back up the entire repository offline first. No Normal/Fault schema change; downgrade is not supported.

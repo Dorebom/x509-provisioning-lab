@@ -1,4 +1,4 @@
-"""Transport-independent opt-in boundary. Only readiness is exposed in WS-01."""
+"""Transport-independent opt-in boundary. Only readiness is exposed over transport in WS-02."""
 from ..v2.errors import LabError, require
 from .scope import LifecycleScope
 from .models import Target
@@ -40,7 +40,24 @@ class LifecycleGateway:
 
     def begin_intent(self,scope,target,intent,idem):
         require(isinstance(target,Target),'INVALID_REQUEST','Expected Target',422)
-        return self._access(scope,target.lab,ca=target.kind=='issuer').begin_intent(target,scope.actor,intent,idem)
+        store=self._access(scope,target.lab,ca=target.kind=='issuer')
+        from .models import Intent
+        require(isinstance(intent,Intent),'INVALID_REQUEST','Expected Intent',422)
+        # Do not revalidate historical idempotent receipts here; they are not
+        # new execution authority. For a new registered intent check the observed
+        # state and pinned clock before recording. WS-03 revalidates at issuance.
+        from .store import _key_hash
+        with store._transaction() as c:
+            old=c.execute('SELECT 1 FROM idempotency WHERE actor=? AND lab=? AND action=? AND key_hash=?',(scope.actor,target.lab,intent.action,_key_hash(idem))).fetchone()
+            d=store._target(c,target)
+        if not old:
+            manager=self._generation_target(scope,target,write=True)
+            if intent.clock_id is not None:
+                require(manager.clock(target.lab,intent.clock_id)['trusted']==1,'LC_TIME_UNTRUSTED','Trusted evaluation clock required',409)
+            if d['confirmed_id'] is not None:
+                state=manager.status(target,intent.clock_id)
+                require(state['effective_health']=='CONFIRMED','LC_RECONCILE_REQUIRED','Target requires reconciliation',409)
+        return store.begin_intent(target,scope.actor,intent,idem)
 
     def operation(self,scope,lab,op_id):
         return self._access(scope,lab,object_lookup=True).operation(lab,op_id)
@@ -59,3 +76,44 @@ class LifecycleGateway:
 
     def events(self,scope,lab,op_id,**page):
         return self._access(scope,lab,object_lookup=True).events(lab,op_id,**page)
+
+    def _generation(self,scope,lab,*,ca=False,object_lookup=False):
+        from .generation import GenerationManager
+        return GenerationManager(self.normal,self._access(scope,lab,ca=ca,object_lookup=object_lookup),scope.actor)
+
+    def _generation_target(self,scope,target,*,write=False):
+        require(isinstance(target,Target),'INVALID_REQUEST','Expected Target',422)
+        return self._generation(scope,target.lab,ca=write and target.kind=='issuer',object_lookup=not write)
+
+    def create_clock(self,scope,lab,req,idem):
+        return self._generation(scope,lab).create_clock(lab,req,idem)
+
+    def advance_clock(self,scope,lab,run_id,req,idem):
+        return self._generation(scope,lab).advance_clock(lab,run_id,req,idem)
+
+    def clock(self,scope,lab,run_id):
+        return self._generation(scope,lab,object_lookup=True).clock(lab,run_id)
+
+    def set_policy(self,scope,target,req,idem):
+        return self._generation_target(scope,target,write=True).set_policy(target,req,idem)
+
+    def register(self,scope,target,req,idem,*,observer=None):
+        return self._generation_target(scope,target,write=True).register(target,req,idem,observer=observer)
+
+    def status(self,scope,target,clock_id=None):
+        return self._generation_target(scope,target).status(target,clock_id)
+
+    def acknowledge(self,scope,target,req,idem,*,observer=None):
+        return self._generation_target(scope,target,write=True).acknowledge(target,req,idem,observer=observer)
+
+    def select_candidate(self,scope,target,req,idem):
+        return self._generation_target(scope,target,write=True).select_candidate(target,req,idem)
+
+    def select_issuer(self,scope,target,req,idem):
+        return self._generation_target(scope,target,write=True).select_issuer(target,req,idem)
+
+    def issuer_for_issuance(self,scope,target,clock_id=None):
+        return self._generation_target(scope,target,write=True).issuer_for_issuance(target,clock_id)
+
+    def root_status(self,scope,lab,clock_id=None):
+        return self._generation(scope,lab,object_lookup=True).root_status(lab,clock_id)
