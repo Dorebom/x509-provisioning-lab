@@ -121,6 +121,34 @@ class LifecycleGateway:
     def renew(self,scope,target,req,idem):
         """Trusted internal WS-03 interface; no new public mutation endpoint."""
         require(isinstance(target,Target),'INVALID_REQUEST','Expected Target',422)
-        store=self._access(scope,target.lab,ca=target.kind=='issuer')
-        from .renewal import RenewalEngine
+        from .renewal import RenewalEngine, RecoveryRenewalRequest
+        store=self._access(scope,target.lab,ca=target.kind=='issuer' or isinstance(req,RecoveryRenewalRequest))
         return RenewalEngine(self.normal,store,scope.actor).renew(target,req,idem)
+
+    def _recovery(self,scope,lab,op_id=None,*,ca=False,signer=None):
+        store=self._access(scope,lab,object_lookup=op_id is not None,ca=ca)
+        if op_id is not None:
+            op=store.operation(lab,op_id)
+            scope.require_access(self.enabled,lab,ca=op['kind']=='issuer')
+        from .recovery import RecoveryEngine
+        return RecoveryEngine(self.normal,store,scope.actor,signer=signer)
+
+    def apply(self,scope,lab,op_id,req,*,fault='NONE',signer=None):
+        return self._recovery(scope,lab,op_id,signer=signer).apply(lab,op_id,req,fault=fault)
+
+    def reconcile_effect(self,scope,lab,op_id,*,fault='NONE',signer=None):
+        return self._recovery(scope,lab,op_id,signer=signer).reconcile(lab,op_id,fault=fault)
+
+    def rollback(self,scope,target,req,idem,*,fault='NONE',signer=None):
+        require(isinstance(target,Target),'INVALID_REQUEST','Expected Target',422)
+        return self._recovery(scope,target.lab,ca=target.kind=='issuer',signer=signer).rollback(target,req,idem,fault=fault)
+
+    def rollback_pending(self,scope,lab,op_id,*,fault='NONE',signer=None):
+        return self._recovery(scope,lab,op_id,signer=signer).rollback_pending(lab,op_id,fault=fault)
+
+    def abandon_issuance(self,scope,lab,op_id,*,quiesced=False,signer=None):
+        # Operational recovery is administrator-only, with offline quiescence.
+        return self._recovery(scope,lab,op_id,ca=True,signer=signer).abandon_issuance(lab,op_id,quiesced=quiesced)
+
+    def discard_staged(self,scope,lab,op_id,req,*,signer=None):
+        return self._recovery(scope,lab,op_id,signer=signer).discard_staged(lab,op_id,req)

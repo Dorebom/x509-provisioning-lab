@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.4.0.dev4 — WS-04 Failure & Rollback Engine (development)
+
+- Add simulated Leaf application and explicit old/new/unknown reconciliation with durable fencing and fresh P-256 challenge proof; do not infer application from issuance.
+- Add guarded historical Leaf/issuer rollback, opt-in automatic rollback on positively observed failure, staged candidate discard, and explicit administrator fresh-key recovery renewal / offline no-receipt issuance abandonment.
+- Checked Lifecycle schema 1/2/3 to 4 migration; Normal schema 2, Fault schema 1, Normal API, and Fault Generator unchanged. Test-only in-process operations; readiness only over HTTP/CLI.
+- 40 new tests (441 cumulative), including actual process exit around apply/rollback boundaries. Four-environment CI and external review still required. See [WS-04](docs/V040_WS04_ja.md).
+
 ## v0.4.0.dev3 — WS-03 Certificate Renewal Engine (development)
 
 - Add trusted, scoped Leaf/intermediate renewal with fixed predecessor, active key source, pinned issuer object, durable operation ID and Normal idempotency receipt. Stage without device application; explicit local issuer selection can complete CA renewal.

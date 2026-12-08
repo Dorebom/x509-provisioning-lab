@@ -7,6 +7,7 @@ will add explicit recovery. A committed receipt can be staged on replay.
 """
 import json
 from datetime import timedelta
+from typing import Literal
 from pydantic import Field, model_validator
 from .models import Strict, Target, Hash, Id, Intent
 from .clock import evaluation, parse_utc
@@ -29,6 +30,17 @@ class RenewalRequest(Strict):
     def pinned_generation(self):
         if self.renewal.issuer_generation_id is not None:
             raise ValueError('Lifecycle selects a pinned CA object; caller cannot override generation')
+        return self
+
+
+class RecoveryRenewalRequest(RenewalRequest):
+    # Separate request shape preserves existing WS-03 idempotency hashes.
+    recovery: Literal[True]
+
+    @model_validator(mode='after')
+    def fresh_key(self):
+        if self.renewal.key_mode not in ('new','csr'):
+            raise ValueError('Recovery requires a fresh key or a fresh external CSR')
         return self
 
 
@@ -68,7 +80,7 @@ class NormalRenewalAdapter:
                 require(snapshot_hash(snap)==plan['target_snapshot'] and snap['latest_id']==op['predecessor_id'],
                         'LC_RECONCILE_REQUIRED','Normal target changed since intent',409)
                 active=snap['objects'][plan['active_id']];clock=plan['clock']
-                require_selectable(active,clock)
+                if not plan.get('recovery'):require_selectable(active,clock)
                 previous=tx.record(op['predecessor_id']);source=tx.record(plan['active_id'])
                 issuer_target=Target(**plan['issuer_target']) if plan['issuer_target'] else None
                 if target.kind=='leaf':
@@ -76,7 +88,7 @@ class NormalRenewalAdapter:
                     require(snapshot_hash(issuer_snap)==plan['issuer_snapshot'],'LC_RECONCILE_REQUIRED','Normal issuer changed since intent',409)
                     issuer=issuer_snap['objects'][op['issuer_object_id']]
                     require_selectable(issuer,clock)
-                    reject_compromised(tx,lab,[active,issuer])
+                    reject_compromised(tx,lab,[issuer] if plan.get('recovery') else [active,issuer])
                     pinned=tx.record(op['issuer_object_id'])
                     renew=Renew(**{**req.renewal.model_dump(), 'issuer_id':issuer_target.logical,
                                     'issuer_generation_id':pinned['manifest'].get('issuer_generation_id')})
@@ -85,7 +97,7 @@ class NormalRenewalAdapter:
                 else:
                     require(active['hierarchy']=='intermediate' and target.logical!='root','INVALID_HIERARCHY','Root rotation is not supported',409)
                     require(active['components'][-1]['object_id']==op['issuer_object_id'],'LC_RECONCILE_REQUIRED','Root differs from pinned object',409)
-                    reject_compromised(tx,lab,[active])
+                    if not plan.get('recovery'):reject_compromised(tx,lab,[active])
                     renew=IssuerRenew(**req.renewal.model_dump(include={'key_mode','validity_seconds','not_before','not_after','backdate_seconds'}))
                     result=self.normal._new_issuer(tx,lab,target.logical,renew,old=previous,reuse=renew.key_mode=='reuse',reuse_source=source)
                 rid=result.get('certificate_set_id') or result['id'];candidate=snapshot_tx(tx,target,[rid])['objects'][rid]
@@ -93,6 +105,8 @@ class NormalRenewalAdapter:
                 # a recorded revocation. Never issue a known compromised CSR key.
                 require_selectable(candidate,clock,future_candidate=True)
                 reject_compromised(tx,lab,[candidate])
+                if plan.get('recovery'):
+                    require(candidate['components'][0]['spki_sha256']!=active['components'][0]['spki_sha256'],'LC_KEY_COMPROMISED','Recovery requires a distinct public key',409)
                 require(candidate['generation']==previous['generation']+1,'LC_RECONCILE_REQUIRED','Unexpected issued generation',409)
                 return result
             result=tx.idem(*key,{'request_hash':op['request_hash'],'plan':plan},produce,
@@ -120,8 +134,9 @@ class NormalRenewalAdapter:
             record=tx.record(rid);prev=tx.record(op['predecessor_id'])
             require(record['generation']==prev['generation']+1 and record['manifest'].get('previous_set_id' if target.kind=='leaf' else 'previous_id')==prev['id'],
                     'LC_RECONCILE_REQUIRED','Issued predecessor mismatch',409)
-            require_selectable(candidate,plan['clock'],future_candidate=True);require_selectable(active,plan['clock'])
-            reject_compromised(tx,target.lab,[active,candidate])
+            require_selectable(candidate,plan['clock'],future_candidate=True)
+            if not plan.get('recovery'):require_selectable(active,plan['clock'])
+            reject_compromised(tx,target.lab,[candidate] if plan.get('recovery') else [active,candidate])
             if target.kind=='leaf':
                 require(record['manifest']['issuer_object_id']==op['issuer_object_id'],'LC_RECONCILE_REQUIRED','Issued CA mismatch',409)
                 issuer_target=Target(**plan['issuer_target'])
@@ -151,7 +166,7 @@ class RenewalEngine:
     @staticmethod
     def _view(op,job):
         return {**op,'dispatches':job['dispatches'],'retry_at':job['retry_at'],'failure_code':job['error_code'],
-                'dispatch_phase':job['phase'],'test_only':True,'deployment_applied':False,
+                'dispatch_phase':job['phase'],'test_only':True,'deployment_applied':op['kind']=='leaf' and op['state']=='SUCCEEDED',
                 'issuer_selected':op['kind']=='issuer' and op['state']=='SUCCEEDED',
                 'outcome_pending':job['phase'] in ('RUNNING','UNKNOWN')}
 
@@ -160,8 +175,12 @@ class RenewalEngine:
         require(stored and d['health']=='CONFIRMED' and d['revision']==req.expected_revision and d['candidate_id'] is None,
                 'LC_CONFLICT','Registered target without pending candidate and current revision required',409)
         target_snap=snapshot(self.normal,target,self.manager._refs(d));h=snapshot_hash(target_snap)
-        require(h==req.expected_snapshot==stored['snapshot_hash'],'LC_RECONCILE_REQUIRED','Target Normal snapshot changed',409)
-        active=target_snap['objects'][d['confirmed_id']];require_selectable(active,clock)
+        recovery=isinstance(req,RecoveryRenewalRequest)
+        require(h==req.expected_snapshot and (recovery or h==stored['snapshot_hash']),'LC_RECONCILE_REQUIRED','Target Normal snapshot changed',409)
+        active=target_snap['objects'][d['confirmed_id']]
+        require(active['components'][0]['fingerprint_sha256']==d['observed_fp'],'LC_RECONCILE_REQUIRED','Registered identity changed',409)
+        require(bool(clock['trusted']),'LC_TIME_UNTRUSTED','Trusted evaluation clock required',409)
+        if not recovery:require_selectable(active,clock)
         issuer_target=None;issuer_local=None;issuer_snap=None
         if target.kind=='leaf':
             require(req.renewal.issuer_id is not None,'INVALID_ISSUER','Explicit selected issuer identity required',422)
@@ -179,6 +198,7 @@ class RenewalEngine:
               'issuer_target':issuer_target.model_dump() if issuer_target else None,'issuer_refs':self.manager._refs(issuer_local[0]) if issuer_local else [],
               'issuer_snapshot':snapshot_hash(issuer_snap) if issuer_snap else None,'issuer_revision':issuer_local[0]['revision'] if issuer_local else None,
               'clock':clock,'retry_max':policy['retry_max'],'retry_delay_seconds':policy['retry_delay_seconds']}
+        if recovery:plan['recovery']=True
         intent=Intent(action='renew',expected_revision=req.expected_revision,request_hash=request_hash,predecessor_id=target_snap['latest_id'],
                       key_source_id=d['confirmed_id'] if req.renewal.key_mode=='reuse' else None,issuer_object_id=issuer_id,clock_id=req.clock_id)
         with self.store._transaction(write=True) as c:
@@ -260,7 +280,7 @@ class RenewalEngine:
         require(isinstance(target,Target) and isinstance(req,RenewalRequest),'INVALID_REQUEST','Expected typed renewal request',422)
         # Freeze mutable nested Normal model; hash binds the exact CSR submission
         # but its text, passphrases, and tokens are never stored in Lifecycle.
-        req=RenewalRequest.model_validate(req.model_dump())
+        req=type(req).model_validate(req.model_dump())
         request_hash=digest(canonical({'target':target.model_dump(),'request':req.model_dump(mode='json')}))
         with self.store._transaction() as c:old=self._existing(c,target,idem,request_hash)
         if old is None:

@@ -2,11 +2,11 @@
 
 [English](README.md) · [リリースノート](RELEASE_NOTES.md) · [セキュリティ](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.4.0.dev3 — Certificate Lifecycle Lab / WS-03**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
+**Version 0.4.0.dev4 — Certificate Lifecycle Lab / WS-04**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
 
 > **試験専用（TEST ONLY）**。本番CAや一般的なRFC 5280完全検証器、実機の自動更新・復旧制御器ではありません。ラボCAをシステム信頼ストアへ登録せず、実運用の鍵や証明書を持ち込まず、インターネットに公開しないでください。異常生成は既定で無効です。
 
-> 開発ビルド：WS-03はLeaf／中間CAの冪等発行、固定世代参照、更新候補登録、再試行と発行結果照合を追加。信頼済み内部Python契約に限定し、HTTP/CLIはreadinessのみ。発行成功は実機適用成功ではなく、実適用・rollbackは未実装。[WS-03詳細](docs/V040_WS03_ja.md)。
+> 開発ビルド：WS-04は永続化された模擬Leaf適用、fresh PoP、fencing、結果照合、条件付きrollback、障害注入を追加。信頼済み内部Python契約に限定し、HTTP/CLIはreadinessのみ。実機への適用・公開Lifecycle操作APIは未実装。[WS-04詳細](docs/V040_WS04_ja.md)。
 
 ## 主な機能
 
@@ -21,7 +21,7 @@
 
 ## インストール・起動
 
-新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS03_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
+新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS04_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
 Windows PowerShellでリポジトリ直下から実行します。
 
@@ -33,7 +33,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py run_tests.py
 ```
 
-バージョンは `0.4.0.dev3` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
+バージョンは `0.4.0.dev4` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
 
 ### 正常発行
 
@@ -68,7 +68,7 @@ $env:X509LAB_ENABLE_FAULTS = '1'
 & $py scripts/package_source.py --out-dir ../release-output
 ```
 
-`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価の承認後に行います。[v0.3.0の履歴公開手順](docs/V030_FINAL_RELEASE_ja.md)参照。WS-03は正式公開対象ではありません。
+`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価の承認後に行います。[v0.3.0の履歴公開手順](docs/V030_FINAL_RELEASE_ja.md)参照。WS-04は正式公開対象ではありません。
 
 ## ドキュメント
 
@@ -82,7 +82,7 @@ $env:X509LAB_ENABLE_FAULTS = '1'
 | [正式版公開手順](docs/V030_FINAL_RELEASE_ja.md) | CI、証跡、公開ゲート |
 | [旧CLI操作](docs/LEGACY_QUICKSTART_ja.md) | v0.1互換の直接発行 |
 
-旧版から移行する場合はサーバ停止後、DBと対応する成果物をまとめて安全な場所へバックアップしてください。正常DB Schema 2／Fault DB Schema 1は維持し、Lifecycle DB Schema 1/2のみ3へ移行します。ダウングレードは保証しません。[既存版からの移行注意](docs/V022_NORMAL_PROFILE_ja.md)も参照してください。
+旧版から移行する場合はサーバ停止後、DBと対応する成果物をまとめて安全な場所へバックアップしてください。正常DB Schema 2／Fault DB Schema 1は維持し、Lifecycle DB Schema 1/2/3のみ4へ移行します。ダウングレードは保証しません。[既存版からの移行注意](docs/V022_NORMAL_PROFILE_ja.md)も参照してください。
 
 旧工程の記録は[リリースノート](RELEASE_NOTES.md)と `docs/` に保存しています。過去の報告に記載された版番号やHOLD判定は当時の状態です。生成された `artifacts/`、秘密鍵、トークン、DBはGitへ登録しないでください。
 

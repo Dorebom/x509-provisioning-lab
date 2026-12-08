@@ -148,13 +148,14 @@ class GenerationManager:
         c.execute('INSERT INTO policies VALUES(?,?,?,NULL,3,5,0,0)',target.key())
         self.store._event(c,target,self.actor,'UNINITIALIZED','CREATED')
 
-    def _save(self,c,target,snap,active,candidate,mode,clock,reason):
+    def _save(self,c,target,snap,active,candidate,mode,clock,reason,*,proof=None):
         h=snapshot_hash(snap);fp=snap['objects'][active]['components'][0]['fingerprint_sha256'];at=iso(now())
         old=self.store._target(c,target)
         c.execute("UPDATE deployments SET desired_id=?,confirmed_id=?,candidate_id=?,health='CONFIRMED',revision=revision+1,observed_fp=?,observed_at=? WHERE lab=? AND kind=? AND logical=?",
                   (active,active,candidate,fp,at,*target.key()))
         c.execute('INSERT INTO generation_snapshots VALUES(?,?,?,?,?,?) ON CONFLICT(lab,kind,logical) DO UPDATE SET latest_id=excluded.latest_id,snapshot_hash=excluded.snapshot_hash,observation_mode=excluded.observation_mode',
                   (*target.key(),snap['latest_id'],h,mode))
+        c.execute('INSERT OR IGNORE INTO confirmed_history VALUES(?,?,?,?,?,?)',(*target.key(),active,fp,proof or mode))
         self.store._event(c,target,self.actor,'CONFIRMED',reason,from_state=old['health'],evaluation_at=clock['evaluation_at'],evidence=h)
         return {**self.store._target(c,target),'latest_issued_id':snap['latest_id'],'snapshot_sha256':h,'observation_mode':mode,
                 'proof_of_possession':'NOT_PERFORMED','evaluation_at':clock['evaluation_at']}

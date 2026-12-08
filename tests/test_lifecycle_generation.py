@@ -168,7 +168,7 @@ class MigrationTests(unittest.TestCase):
             c.execute('PRAGMA user_version=1');c.execute("INSERT INTO deployments(lab,kind,logical,health,revision,fence) VALUES('lab','leaf','dut','UNINITIALIZED',0,0)");c.execute("INSERT INTO policies VALUES('lab','leaf','dut',NULL,3,5,0,0)");c.execute("INSERT INTO events(lab,kind,logical,actor,to_state,reason,real_at) VALUES('lab','leaf','dut','operator','UNINITIALIZED','CREATED','2026-12-08T00:00:00Z')")
     def test_exact_legacy_migration_preserves_rows(self):
         with closing(sqlite3.connect(self.db)) as c:old=c.execute('SELECT * FROM events').fetchall()
-        s=LifecycleStore(self.artifacts);self.assertEqual(s.check_integrity()['schema'],3)
+        s=LifecycleStore(self.artifacts);self.assertEqual(s.check_integrity()['schema'],4)
         with s._connect() as c:self.assertEqual([tuple(r) for r in c.execute('SELECT * FROM events')],old);self.assertEqual(c.execute('SELECT count(*) FROM generation_snapshots').fetchone()[0],0)
         self.assertEqual(s.get_target(Target(lab='lab',kind='leaf',logical='dut'))['health'],'UNINITIALIZED')
     def test_wrong_legacy_schema_fails_without_migration(self):
