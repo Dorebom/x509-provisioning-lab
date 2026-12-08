@@ -1,5 +1,11 @@
 # Release notes
 
+## v0.4.0.dev6 — WS-06 Integration & Compatibility (development)
+
+- Add 12 real localhost HTTP(S) integration cases and 3 evidence-gate tests (494 cumulative); validate 285 original and 479 prior test IDs, exact progress, strict skips and real links.
+- Run actual pinned v0.3.0 and WS-05 sources in separate processes; verify 24 historical fault runs, 48 public bundles, 48 audited private exports and interrupted scenario continuation with preserved receipts. Require actual compatibility evidence in each CI job.
+- Runtime version/readiness stage updated; Normal/Fault/Lifecycle schemas unchanged (2/1/5). No new production operation behavior. Native Lifecycle-driven TLS remains P1 deferred. [WS-06 verification](docs/V040_WS06_ja.md).
+
 ## v0.4.0.dev5 — WS-05 Scenario Lab & API (development)
 
 - Opt-in authenticated Lifecycle REST API and trusted local CLI using the same typed operation facade and durable idempotency journal. Read-only status, clocks, policies, explicit registration and selected issuer, issuance, simulated activation, reconciliation, rollback and operation events.

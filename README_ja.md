@@ -2,11 +2,11 @@
 
 [English](README.md) · [リリースノート](RELEASE_NOTES.md) · [セキュリティ](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.4.0.dev5 — Certificate Lifecycle Lab / WS-05**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
+**Version 0.4.0.dev6 — Certificate Lifecycle Lab / WS-06**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
 
 > **試験専用（TEST ONLY）**。本番CAや一般的なRFC 5280完全検証器、実機の自動更新・復旧制御器ではありません。ラボCAをシステム信頼ストアへ登録せず、実運用の鍵や証明書を持ち込まず、インターネットに公開しないでください。異常生成は既定で無効です。
 
-> 開発ビルド：WS-05では明示有効化するLifecycle REST API・ローカルCLI、不変シナリオ、1ステップ実行、期待結果と実測結果の永続レポートを追加。模擬機器専用であり、実機適用やLifecycle連動の実TLSは未実装。[WS-05詳細](docs/V040_WS05_ja.md)。
+> 開発ビルド：WS-06では実HTTP/HTTPS結合試験、実旧版互換性評価、固定試験ID検査を追加。実機適用・Lifecycle連動native TLSは未実装。[WS-06検証](docs/V040_WS06_ja.md)・[WS-05操作ガイド](docs/V040_WS05_ja.md)。
 
 ## 主な機能
 
@@ -21,7 +21,7 @@
 
 ## インストール・起動
 
-新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS05_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
+新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS06_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
 Windows PowerShellでリポジトリ直下から実行します。
 
@@ -33,7 +33,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py run_tests.py
 ```
 
-バージョンは `0.4.0.dev5` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
+バージョンは `0.4.0.dev6` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
 
 ### 正常発行
 
@@ -72,7 +72,7 @@ $env:X509LAB_ENABLE_FAULTS = '1'
 & $py scripts/package_source.py --out-dir ../release-output
 ```
 
-`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価の承認後に行います。[v0.3.0の履歴公開手順](docs/V030_FINAL_RELEASE_ja.md)参照。WS-05は正式公開対象ではありません。
+`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価の承認後に行います。[v0.3.0の履歴公開手順](docs/V030_FINAL_RELEASE_ja.md)参照。WS-06は正式公開対象ではありません。
 
 ## ドキュメント
 

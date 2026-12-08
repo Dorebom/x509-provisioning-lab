@@ -1,0 +1,54 @@
+"""WS-06 evidence validators: exact required test IDs and actual historical runs."""
+import hashlib
+import json
+from pathlib import Path
+if __package__:
+    from .ci_diagnostics import summarize_progress
+    from .package_source import VERSION
+else:
+    from ci_diagnostics import summarize_progress
+    from package_source import VERSION
+
+ROOT=Path(__file__).resolve().parents[1]
+
+BASELINES={
+    'v030':{'commit':'cddf11a22e0cb08a417dde63d24309d08d851f7a','manifest':'e6507765cef92eca75fcfe154479dd5ce9de58e06ad0c03e6b9a492e85fc1fa0','version':'0.3.0'},
+    'ws05':{'commit':'ac8d96245be53f691f28d4ed9f047a4ab6ee84d7','manifest':'b80c82dabe3b8a044b6afe172dcc8c245758b767c98e0b2741fd1a194ed11958','version':'0.4.0.dev5'},
+}
+
+
+def inventory():
+    d=json.loads((ROOT/'docs/V040_WS06_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    old,previous,added=(d[k] for k in ('v030_tests','ws05_tests','ws06_added_tests'))
+    if not (d['schema']=='x509lab.ws06-test-inventory/v1' and d['v030_commit']==BASELINES['v030']['commit'] and d['ws05_commit']==BASELINES['ws05']['commit']
+            and all(type(a) is list and all(type(s) is str and s for s in a) and len(set(a))==len(a) for a in (old,previous,added))
+            and len(old)==285 and len(previous)==479 and len(added)==15 and set(old)<=set(previous) and not set(previous)&set(added)):
+        raise ValueError('Invalid pinned test inventory')
+    return d
+
+
+def check_inventory(path,total):
+    progress=summarize_progress(path);d=inventory()
+    required=set(d['ws05_tests'])|set(d['ws06_added_tests'])
+    if not (type(total) is int and progress['valid'] and progress['started']==progress['finished']==total and progress['in_flight'] is None):
+        raise ValueError('Invalid test inventory progress')
+    with path.open(encoding='utf-8') as f:done={r['test'] for r in map(json.loads,f) if r['event']=='FINISH'}
+    missing=sorted(required-done)
+    if missing:raise ValueError('Required test IDs missing: '+', '.join(missing))
+    return {'status':'PASS','v030_retained':285,'ws05_retained':479,'ws06_required':15,'required_total':len(required),
+            'progress_sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def check_compatibility(r):
+    a=r['v030'];b=r['ws05']
+    if not (r['schema']=='x509lab.ws06-compatibility/v1' and r['status']=='PASS' and r['baselines']==BASELINES and a['status']=='PASS'
+            and a['source']=='v0.3.0 actual source' and a['target']=='WS-06'
+            and a['runs_replayed_and_inspected']==24 and a['public_bundles_verified']==48 and a['private_exports_verified_and_audited']==48
+            and a['old_private_export_audit_rows_retained']==48 and a['normal_schema']==2 and a['fault_schema']==1
+            and all(a[k] is True for k in ('normal_unchanged','old_fault_rows_and_files_unchanged','no_implicit_lifecycle_registration'))
+            and a['schema_migration_required'] is False and b['source_version']=='0.4.0.dev5' and b['target_version']==VERSION and b['schema']==5
+            and b['tables_preserved_before_resume']==20 and type(b['rows_preserved_before_resume']) is int and b['rows_preserved_before_resume']>=48
+            and type(b['normal_files_preserved_before_resume']) is int and b['normal_files_preserved_before_resume']>=22
+            and b['historical_receipt_replay'] is True and b['resumed_report']=='PASS' and b['rollback'] is True):
+        raise ValueError('Incomplete or wrong historical compatibility evidence')
+    return r

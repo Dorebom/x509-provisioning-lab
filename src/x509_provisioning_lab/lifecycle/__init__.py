@@ -1,3 +1,3 @@
-"""Opt-in lifecycle scenario lab (WS-05)."""
+"""Opt-in lifecycle scenario lab (WS-06)."""
 SCHEMA = 5
-WORK_PACKAGE = "WS05"
+WORK_PACKAGE = "WS06"
