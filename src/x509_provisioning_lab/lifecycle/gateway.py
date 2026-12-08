@@ -1,4 +1,4 @@
-"""Transport-independent opt-in boundary. Only readiness is exposed over transport in WS-02."""
+"""Transport-independent opt-in boundary. Only readiness is exposed over transport in WS-03."""
 from ..v2.errors import LabError, require
 from .scope import LifecycleScope
 from .models import Target
@@ -117,3 +117,10 @@ class LifecycleGateway:
 
     def root_status(self,scope,lab,clock_id=None):
         return self._generation(scope,lab,object_lookup=True).root_status(lab,clock_id)
+
+    def renew(self,scope,target,req,idem):
+        """Trusted internal WS-03 interface; no new public mutation endpoint."""
+        require(isinstance(target,Target),'INVALID_REQUEST','Expected Target',422)
+        store=self._access(scope,target.lab,ca=target.kind=='issuer')
+        from .renewal import RenewalEngine
+        return RenewalEngine(self.normal,store,scope.actor).renew(target,req,idem)

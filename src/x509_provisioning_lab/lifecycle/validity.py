@@ -47,19 +47,24 @@ def _snapshot_object(tx,target,obj_id):
     return {'object_id':r['id'],'generation':r['generation'],'hierarchy':lab['hierarchy'],'components':components}
 
 
+def snapshot_tx(tx,target,ids=()):
+    """Same validated snapshot under the caller's Normal transaction."""
+    try:
+        lab=tx.lab(target.lab);kind='set' if target.kind=='leaf' else ('root' if lab['hierarchy']=='direct' and target.logical=='root' else 'issuer')
+        latest=tx.latest(target.lab,kind,target.logical,optional=True)
+        unique=set(i for i in ids if i is not None)
+        if latest:unique.add(latest['id'])
+        objects={i:_snapshot_object(tx,target,i) for i in sorted(unique)}
+        return {'latest_id':latest['id'] if latest else None,'objects':objects}
+    except (KeyError,TypeError,ValueError,x509.DuplicateExtension,x509.ExtensionNotFound) as exc:
+        raise LabError('ARTIFACT_CORRUPT','Invalid Normal certificate metadata',409) from exc
+
+
 def snapshot(normal,target,ids=()):
     """One Normal read transaction; no Lifecycle lock held. Fail on orphan or bad files."""
     normal.store.check_integrity()
-    try:
-        with normal.store.transaction() as tx:
-            lab=tx.lab(target.lab);kind='set' if target.kind=='leaf' else ('root' if lab['hierarchy']=='direct' and target.logical=='root' else 'issuer')
-            latest=tx.latest(target.lab,kind,target.logical,optional=True)
-            unique=set(i for i in ids if i is not None)
-            if latest:unique.add(latest['id'])
-            objects={i:_snapshot_object(tx,target,i) for i in sorted(unique)}
-            return {'latest_id':latest['id'] if latest else None,'objects':objects}
-    except (KeyError,TypeError,ValueError,x509.DuplicateExtension,x509.ExtensionNotFound) as exc:
-        raise LabError('ARTIFACT_CORRUPT','Invalid Normal certificate metadata',409) from exc
+    with normal.store.transaction() as tx:
+        return snapshot_tx(tx,target,ids)
 
 
 def snapshot_hash(s):return digest(canonical(s))
@@ -97,6 +102,20 @@ def require_selectable(obj,clock,*,future_candidate=False):
         require(ev['chain_valid'],'CERT_TIME_INVALID','Certificate chain not currently valid at evaluation time',409)
         real=evaluate(obj,{'trusted':1,'evaluation_at':pki.iso(pki.now())})
         require(real['chain_valid'],'CERT_TIME_INVALID','Certificate chain not currently valid at real time',409)
+
+
+
+def reject_compromised(tx,lab,objects):
+    """Reject known compromised SPKIs, even from a different generation.
+
+    No implicit revocation write. Check all records in this lab with a recorded
+    key/CA compromise; historical expiry or simulated time cannot hide it.
+    """
+    spkis={c['spki_sha256'] for obj in objects for c in obj['components']}
+    for row in tx.c.execute("SELECT id FROM objects WHERE lab=? AND revoked_at IS NOT NULL AND reason IN ('key-compromise','ca-compromise')",(lab,)):
+        rec=tx.record(row[0]);name={'root':'root.cert.pem','issuer':'intermediate.cert.pem','set':'leaf.cert.pem'}[rec['kind']]
+        cert,_=row_cert(tx,rec,name)
+        require(digest(pki.public_der(cert.public_key())) not in spkis,'LC_KEY_COMPROMISED','Known compromised public key in renewal chain',409)
 
 
 def root_snapshot(normal,lab):

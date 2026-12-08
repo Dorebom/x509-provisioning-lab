@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.4.0.dev3 — WS-03 Certificate Renewal Engine (development)
+
+- Add trusted, scoped Leaf/intermediate renewal with fixed predecessor, active key source, pinned issuer object, durable operation ID and Normal idempotency receipt. Stage without device application; explicit local issuer selection can complete CA renewal.
+- Persist dispatch and bounded retry state, reject known compromised SPKI chains, reconcile committed receipts after interruption without automatic ambiguous redispatch.
+- Checked Lifecycle schema 1/2 to 3 migration; Normal schema 2, Fault schema 1, normal public API contracts and generator unchanged.
+- 39 new tests (401 cumulative), including actual child-process termination before signing and after Normal commit. Four-environment CI and external review still required. See [WS-03](docs/V040_WS03_ja.md).
+
 ## v0.4.0.dev2 — WS-02 Validity & Generation Management (development)
 
 - Add read-only X.509 validity snapshots, per-target thresholds, bounded isolated evaluation clocks, explicit simulated initial registration, candidate and active issuer selection, drift detection and acknowledgment.

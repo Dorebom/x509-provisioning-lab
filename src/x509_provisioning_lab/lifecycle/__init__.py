@@ -1,3 +1,3 @@
-"""Opt-in lifecycle validity and generation management (WS-02)."""
-SCHEMA = 2
-WORK_PACKAGE = "WS02"
+"""Opt-in lifecycle renewal engine (WS-03)."""
+SCHEMA = 3
+WORK_PACKAGE = "WS03"

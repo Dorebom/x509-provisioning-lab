@@ -1,14 +1,14 @@
-"""WS-02 trusted in-process generation/clock operations; no device writes or issuance.
+"""Trusted in-process generation/clock operations; no device writes or signing.
 
 Normal and Lifecycle transactions never overlap. A snapshot is an observed
-point in time, not a distributed lock; recheck inside a future Normal mutation.
+point in time, not a distributed lock; WS-03 rechecks inside Normal mutation.
 """
 import json
 from .models import (Target, Policy, Registration, CandidateSelection, ReconcileSelection,
                      SimulatedObservation, CertificateRef)
 from .clock import ClockCreate, ClockAdvance, read_clock, evaluation, advance_value
 from .store import _key_hash, _dict
-from .validity import snapshot, snapshot_hash, evaluate, require_selectable, root_snapshot
+from .validity import snapshot, snapshot_hash, evaluate, require_selectable, root_snapshot, snapshot_tx, reject_compromised
 from ..v2.errors import require
 from ..v2.store import canonical, digest, safe_id
 from ..v2.pki import iso, now
@@ -81,6 +81,20 @@ class GenerationManager:
         require(not c.execute("SELECT 1 FROM operations WHERE lab=? AND kind=? AND logical=? AND state NOT IN ('FAILED','SUCCEEDED','ROLLED_BACK')",target.key()).fetchone(),
                 'LC_CONFLICT','Target has open operation',409)
 
+    def _issuer_available(self,c,target):
+        """A fully staged CA candidate is not the selected issuer. Keep the
+        confirmed CA available until explicit selection; other open intents
+        (including ambiguous issuance) block use.
+        """
+        op=c.execute("""SELECT o.* FROM operations o WHERE lab=? AND kind=? AND logical=?
+            AND state NOT IN ('FAILED','SUCCEEDED','ROLLED_BACK')""",target.key()).fetchone()
+        if op is None:return None
+        d=self.store._target(c,target)
+        require(target.kind=='issuer' and op['state']=='STAGED' and op['result_id']==d['candidate_id'] and
+                c.execute("SELECT 1 FROM renewal_jobs WHERE op_id=? AND phase='DONE'",(op['op_id'],)).fetchone(),
+                'LC_CONFLICT','Issuer has an unresolved operation',409)
+        return dict(op)
+
     def set_policy(self,target,req,idem):
         require(isinstance(req,Policy),'INVALID_REQUEST','Expected Policy',422)
         b=self._binding(target.lab,'policy-set',{'target':target.model_dump(),'request':req.model_dump()},idem)
@@ -108,11 +122,12 @@ class GenerationManager:
     def _capture(self,target,clock_id,*,optional=False):
         with self.store._transaction() as c:return self._local(c,target,clock_id,optional=optional)
 
-    def _cas(self,c,target,local,clock_id,*,optional=False):
+    def _cas(self,c,target,local,clock_id,*,optional=False,allow_staged_issuer=False):
         current=self._local(c,target,clock_id,optional=optional)
         # Real clocks intentionally advance; only the run clock revision is CAS'd.
         require(current[:3]==local[:3] and (clock_id is None or current[3]==local[3]),'LC_CONFLICT','Target, policy or clock changed during observation',409)
-        self._no_open(c,target)
+        if allow_staged_issuer:self._issuer_available(c,target)
+        else:self._no_open(c,target)
         return current[3]
 
     def _observe(self,target,obj,observer):
@@ -227,9 +242,18 @@ class GenerationManager:
         before=snapshot(self.normal,target,self._refs(d));h=snapshot_hash(before)
         require(h==req.expected_snapshot==stored['snapshot_hash'],'LC_RECONCILE_REQUIRED','Explicit reselection required after Normal change',409)
         obj=before['objects'][req.object_id];require_selectable(obj,clock)
+        with self.normal.store.transaction() as tx:
+            require(snapshot_tx(tx,target,self._refs(d))==before,'LC_RECONCILE_REQUIRED','Normal issuer changed during selection',409)
+            reject_compromised(tx,target.lab,[obj])
         snap={'latest_id':before['latest_id'],'objects':{i:before['objects'][i] for i in {req.object_id,before['latest_id']}}}
         def write(c):
-            t=self._cas(c,target,local,req.clock_id);require_selectable(obj,t)
+            t=self._cas(c,target,local,req.clock_id,allow_staged_issuer=True);require_selectable(obj,t)
+            op=self._issuer_available(c,target)
+            if op:
+                require(op['result_id']==req.object_id and op['revision']<self.store.limits.transitions_per_operation,
+                        'LC_CONFLICT','Staged issuer operation does not match selection',409)
+                c.execute("UPDATE operations SET state='SUCCEEDED',reason='ISSUER_SELECTED',revision=revision+1,updated_at=? WHERE op_id=?",(iso(now()),op['op_id']))
+                self.store._event(c,target,self.actor,'SUCCEEDED','ISSUER_SELECTED',op_id=op['op_id'],from_state='STAGED',evaluation_at=t['evaluation_at'],evidence=snapshot_hash(snap))
             return self._save(c,target,snap,req.object_id,None,'ISSUER_SELECTION',t,'ISSUER_SELECTED')
         return self._mutate(b,write)
 
@@ -246,11 +270,15 @@ class GenerationManager:
         s=self.status(target,clock_id)
         require(s['effective_health']=='CONFIRMED','LC_RECONCILE_REQUIRED','Issuer not safely selected',409)
         with self.store._transaction() as c:
-            self._no_open(c,target)
+            self._issuer_available(c,target)
             require(self.store._target(c,target)['revision']==s['revision'] and
                     (clock_id is None or evaluation(c,target.lab,clock_id)==s['clock']),
                     'LC_CONFLICT','Issuer selection changed while reading',409)
         obj=s['validity'][s['confirmed_id']]
+        with self.normal.store.transaction() as tx:
+            observed=snapshot_tx(tx,target,[s['confirmed_id'],s['candidate_id']])
+            require(snapshot_hash(observed)==s['observed_snapshot_sha256'],'LC_RECONCILE_REQUIRED','Normal issuer changed while reading',409)
+            reject_compromised(tx,target.lab,[observed['objects'][s['confirmed_id']]])
         return {'issuer_object_id':obj['object_id'],'issuer_id':target.logical,
                 'issuer_generation_id':None if obj['hierarchy']=='direct' else f'{target.logical}-g{obj["generation"]:03d}',
                 'snapshot_sha256':s['observed_snapshot_sha256'],'revision':s['revision'],'test_only':True}

@@ -1,6 +1,6 @@
-"""WS-02 independent metadata repository. Trusted internal callers only.
+"""WS-03 independent metadata repository. Trusted internal callers only.
 
-No certificate issuance, device activation or rollback occurs here.
+No certificate signing, device activation or rollback occurs in this store.
 No Normal/Fault transaction is held while a Lifecycle transaction runs.
 An existing incomplete repository is never recreated. OS user is the boundary.
 """
@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
+import json
 import stat
 from ..v2.errors import LabError, require
 from ..v2.store import canonical, digest, safe_id, check_path, write_file, sync_dir, uid
@@ -73,7 +74,14 @@ ADDITIONAL_DDL = (
     "CREATE TRIGGER generation_receipts_no_update BEFORE UPDATE ON generation_receipts BEGIN SELECT RAISE(ABORT,'immutable generation receipt'); END",
     "CREATE TRIGGER generation_receipts_no_delete BEFORE DELETE ON generation_receipts BEGIN SELECT RAISE(ABORT,'immutable generation receipt'); END",
 )
-DDL = LEGACY_DDL + ADDITIONAL_DDL
+RENEWAL_DDL = (
+    """CREATE TABLE renewal_jobs(op_id TEXT PRIMARY KEY REFERENCES operations(op_id),plan TEXT NOT NULL,
+        phase TEXT NOT NULL CHECK(phase IN ('READY','RUNNING','DONE','UNKNOWN')),
+        dispatches INTEGER NOT NULL CHECK(dispatches>=0),retry_at TEXT,error_code TEXT)""",
+    "CREATE TRIGGER renewal_plan_immutable BEFORE UPDATE OF plan,op_id ON renewal_jobs BEGIN SELECT RAISE(ABORT,'immutable renewal plan'); END",
+    "CREATE TRIGGER renewal_job_no_delete BEFORE DELETE ON renewal_jobs BEGIN SELECT RAISE(ABORT,'immutable renewal job'); END",
+)
+DDL = LEGACY_DDL + ADDITIONAL_DDL + RENEWAL_DDL
 
 def _schema(c):
     return {tuple(row) for row in c.execute("SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL")}
@@ -83,6 +91,8 @@ with closing(sqlite3.connect(':memory:')) as _reference:
     for _sql in LEGACY_DDL: _reference.execute(_sql)
     EXPECTED_LEGACY_SCHEMA = _schema(_reference)
     for _sql in ADDITIONAL_DDL: _reference.execute(_sql)
+    EXPECTED_WS02_SCHEMA = _schema(_reference)
+    for _sql in RENEWAL_DDL: _reference.execute(_sql)
     EXPECTED_SCHEMA = _schema(_reference)
 
 @dataclass(frozen=True)
@@ -141,16 +151,18 @@ class LifecycleStore:
         self.check_integrity()
 
     def _migrate(self):
-        # Only the exact, healthy WS-01 schema is eligible. BEGIN IMMEDIATE
+        # Only exact, healthy WS-01/02 schemas are eligible. BEGIN IMMEDIATE
         # serializes simultaneous openers; failure rolls back the whole migration.
         with self._connect(create=True) as c:
             c.execute('BEGIN IMMEDIATE')
             try:
                 version=c.execute('PRAGMA user_version').fetchone()[0]
-                if version==1:
-                    require(_schema(c)==EXPECTED_LEGACY_SCHEMA,'LC_NOT_READY','Unknown legacy lifecycle schema',503)
-                    self._check_journal(c,legacy=True)
-                    for sql in ADDITIONAL_DDL:c.execute(sql)
+                if version in (1,2):
+                    require(_schema(c)==(EXPECTED_LEGACY_SCHEMA if version==1 else EXPECTED_WS02_SCHEMA),'LC_NOT_READY','Unknown legacy lifecycle schema',503)
+                    self._check_journal(c,legacy=version==1,ws02=True)
+                    if version==1:
+                        for sql in ADDITIONAL_DDL:c.execute(sql)
+                    for sql in RENEWAL_DDL:c.execute(sql)
                     c.execute(f'PRAGMA user_version={SCHEMA}')
                     self._check_journal(c,legacy=False)
                 else:
@@ -202,9 +214,9 @@ class LifecycleStore:
     def check_integrity(self):
         with self._transaction(write=True) as c:
             self._check_journal(c,legacy=False)
-        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS02','execution_available':False}
+        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS03','execution_available':False}
 
-    def _check_journal(self,c,*,legacy):
+    def _check_journal(self,c,*,legacy,ws02=False):
         require([r[0] for r in c.execute('PRAGMA quick_check')]==['ok'] and not c.execute('PRAGMA foreign_key_check').fetchone(),
                 'LC_NOT_READY','Lifecycle SQLite integrity failure',503)
         # WS-01 never assigns an applied certificate or issues one. Validate
@@ -221,14 +233,45 @@ class LifecycleStore:
         else:
             require(not c.execute("""SELECT 1 FROM deployments d LEFT JOIN generation_snapshots s USING(lab,kind,logical)
                 WHERE d.fence<>0 OR (s.lab IS NULL AND (d.desired_id IS NOT NULL OR d.confirmed_id IS NOT NULL OR d.candidate_id IS NOT NULL OR d.observed_fp IS NOT NULL OR d.observed_at IS NOT NULL OR d.health='CONFIRMED'))
-                OR (s.lab IS NOT NULL AND (d.confirmed_id IS NULL OR d.desired_id IS NULL OR d.desired_id<>d.confirmed_id OR d.observed_fp IS NULL OR d.observed_at IS NULL OR d.health='UNINITIALIZED' OR (d.kind='leaf' AND (d.candidate_id IS NOT NULL OR s.observation_mode<>'SIMULATED')) OR (d.kind='issuer' AND s.observation_mode<>'ISSUER_SELECTION')))""").fetchone(),
+                OR (s.lab IS NOT NULL AND (d.confirmed_id IS NULL OR d.desired_id IS NULL OR d.desired_id<>d.confirmed_id OR d.observed_fp IS NULL OR d.observed_at IS NULL OR d.health='UNINITIALIZED' OR (d.kind='leaf' AND (s.observation_mode<>'SIMULATED')) OR (d.kind='issuer' AND s.observation_mode<>'ISSUER_SELECTION')))""").fetchone(),
                 'LC_NOT_READY','Invalid generation journal',503)
             require(not c.execute("""SELECT 1 FROM generation_snapshots s WHERE NOT EXISTS(SELECT 1 FROM events e WHERE e.lab=s.lab AND e.kind=s.kind AND e.logical=s.logical AND e.reason='REGISTERED')""").fetchone(),
                 'LC_NOT_READY','Missing registration journal',503)
             require(not c.execute("""SELECT 1 FROM clocks k WHERE NOT EXISTS(SELECT 1 FROM clock_events e WHERE e.lab=k.lab AND e.run_id=k.run_id AND e.revision=k.revision AND e.evaluation_at=k.evaluation_at AND e.trusted=k.trusted)""").fetchone(),
                 'LC_NOT_READY','Incomplete clock journal',503)
-        require(not c.execute("SELECT 1 FROM operations WHERE result_id IS NOT NULL OR state NOT IN ('REQUESTING','RETRY_WAIT','UNKNOWN','RECOVERY_REQUIRED','FAILED')").fetchone(),
-                'LC_NOT_READY','Unexpected execution state in WS-01',503)
+        if legacy or ws02:
+            require(not c.execute("SELECT 1 FROM deployments WHERE kind='leaf' AND candidate_id IS NOT NULL").fetchone(), 'LC_NOT_READY','Unexpected legacy leaf candidate',503)
+            require(not c.execute("SELECT 1 FROM operations WHERE result_id IS NOT NULL OR state NOT IN ('REQUESTING','RETRY_WAIT','UNKNOWN','RECOVERY_REQUIRED','FAILED')").fetchone(),
+                    'LC_NOT_READY','Unexpected legacy execution state',503)
+        else:
+            require(not c.execute("""SELECT 1 FROM operations o LEFT JOIN renewal_jobs j USING(op_id)
+                WHERE (j.op_id IS NULL AND (o.result_id IS NOT NULL OR o.state NOT IN ('REQUESTING','RETRY_WAIT','UNKNOWN','RECOVERY_REQUIRED','FAILED')))
+                OR (j.op_id IS NOT NULL AND (o.action<>'renew' OR o.normal_operation<>'lifecycle-renew' OR o.normal_idem<>o.op_id
+                OR (o.state='STAGED' AND (o.result_id IS NULL OR j.phase<>'DONE'))
+                OR (o.state NOT IN ('STAGED','SUCCEEDED') AND o.result_id IS NOT NULL)
+                OR (o.state='SUCCEEDED' AND (o.kind<>'issuer' OR o.result_id IS NULL OR j.phase<>'DONE'))
+                OR NOT ((o.state='REQUESTING' AND j.phase IN ('READY','RUNNING')) OR (o.state='RETRY_WAIT' AND j.phase='READY' AND j.retry_at IS NOT NULL)
+                OR (o.state='UNKNOWN' AND j.phase='UNKNOWN') OR (o.state='FAILED' AND j.phase='DONE') OR (o.state IN ('STAGED','SUCCEEDED') AND j.phase='DONE'))))""").fetchone(),
+                'LC_NOT_READY','Invalid renewal journal',503)
+            require(not c.execute("""SELECT 1 FROM renewal_jobs j JOIN operations o USING(op_id)
+                WHERE (j.phase='RUNNING' AND j.dispatches<>(SELECT count(*)+1 FROM attempts WHERE op_id=j.op_id))
+                OR (j.phase<>'RUNNING' AND j.dispatches<>(SELECT count(*) FROM attempts WHERE op_id=j.op_id))
+                OR (j.phase<>'READY' AND j.retry_at IS NOT NULL)
+                OR (o.state='UNKNOWN' AND NOT EXISTS(SELECT 1 FROM deployments d WHERE d.lab=o.lab AND d.kind=o.kind AND d.logical=o.logical AND d.health='UNKNOWN'))""").fetchone(),
+                'LC_NOT_READY','Incomplete renewal dispatch journal',503)
+            for j in c.execute('SELECT j.plan,o.predecessor_id,o.key_source_id,o.issuer_object_id FROM renewal_jobs j JOIN operations o USING(op_id)'):
+                try:
+                    plan=json.loads(j['plan'])
+                    valid=(type(plan) is dict and set(plan)=={'target_refs','target_snapshot','active_id','issuer_target','issuer_refs','issuer_snapshot','issuer_revision','clock','retry_max','retry_delay_seconds'}
+                           and plan['active_id'] in plan['target_refs'] and j['predecessor_id'] is not None and j['issuer_object_id'] is not None
+                           and j['key_source_id'] in (None,plan['active_id']) and type(plan['retry_max']) is int and 0<=plan['retry_max']<=10
+                           and type(plan['retry_delay_seconds']) is int and 1<=plan['retry_delay_seconds']<=3600 and canonical(plan).decode()==j['plan'])
+                except (ValueError,TypeError,KeyError):valid=False
+                require(valid,'LC_NOT_READY','Invalid immutable renewal plan',503)
+            require(not c.execute("""SELECT 1 FROM deployments d WHERE d.kind='leaf' AND d.candidate_id IS NOT NULL AND NOT EXISTS
+                (SELECT 1 FROM operations o JOIN renewal_jobs j USING(op_id) WHERE o.lab=d.lab AND o.kind=d.kind AND o.logical=d.logical AND o.state='STAGED' AND o.result_id=d.candidate_id)""").fetchone(), 'LC_NOT_READY','Leaf candidate has no staged operation',503)
+            require(not c.execute("""SELECT 1 FROM operations o JOIN renewal_jobs j USING(op_id) JOIN deployments d USING(lab,kind,logical)
+                WHERE o.state='STAGED' AND (d.candidate_id IS NULL OR d.candidate_id<>o.result_id OR d.confirmed_id=o.result_id)""").fetchone(), 'LC_NOT_READY','Staged candidate mismatch',503)
         require(not c.execute("SELECT 1 FROM events e JOIN operations o ON e.op_id=o.op_id WHERE e.lab<>o.lab OR e.kind<>o.kind OR e.logical<>o.logical").fetchone(),
                 'LC_NOT_READY','Event target mismatch',503)
         require(not c.execute("SELECT 1 FROM idempotency i JOIN operations o ON i.op_id=o.op_id WHERE i.lab<>o.lab OR i.actor<>o.normal_actor OR i.action<>o.action").fetchone(),
@@ -263,24 +306,28 @@ class LifecycleStore:
         later WS. Does not perform or authorize external side effects.
         """
         require(isinstance(target,Target) and isinstance(intent,Intent),'INVALID_REQUEST','Expected typed intent',422);safe_id(actor)
+        with self._transaction(write=True) as c:
+            return self._begin_intent(c,target,actor,intent,idem)
+
+    def _begin_intent(self,c,target,actor,intent,idem):
         kh=_key_hash(idem)
         bound=digest(canonical({'target':target.model_dump(),'intent':intent.model_dump()}))
-        with self._transaction(write=True) as c:
-            old=c.execute('SELECT * FROM idempotency WHERE actor=? AND lab=? AND action=? AND key_hash=?',(actor,target.lab,intent.action,kh)).fetchone()
-            if old:
-                require(old['request_hash']==bound,'LC_CONFLICT','Idempotency request differs',409)
-                return self._op(c,target.lab,old['op_id'])
-            d=self._target(c,target)
-            require(d['revision']==intent.expected_revision and d['health'] not in ('UNKNOWN','BLOCKED'),'LC_CONFLICT','Target revision or state conflict',409)
-            require(not c.execute("SELECT 1 FROM operations WHERE lab=? AND kind=? AND logical=? AND state NOT IN ('FAILED','SUCCEEDED','ROLLED_BACK')",target.key()).fetchone(),'LC_CONFLICT','Target has open operation',409)
-            require(c.execute('SELECT count(*) FROM operations WHERE lab=?',(target.lab,)).fetchone()[0]<self.limits.operations_per_lab,'LC_QUOTA','Operation limit reached',409)
-            op=uid('lcop');at=iso(now())
-            c.execute("""INSERT INTO operations(op_id,lab,kind,logical,action,state,expected_revision,revision,request_hash,predecessor_id,key_source_id,issuer_object_id,normal_actor,normal_operation,normal_idem,clock_id,reason,created_at,updated_at)
-                VALUES(?,?,?,?,?,'REQUESTING',?,0,?,?,?,?,?,?,?,?, 'REQUESTED',?,?)""",(op,*target.key(),intent.action,intent.expected_revision,intent.request_hash,intent.predecessor_id,intent.key_source_id,intent.issuer_object_id,actor,'lifecycle-'+intent.action,op,intent.clock_id,at,at))
-            c.execute('INSERT INTO idempotency VALUES(?,?,?,?,?,?)',(actor,target.lab,intent.action,kh,bound,op))
-            c.execute('UPDATE deployments SET revision=revision+1 WHERE lab=? AND kind=? AND logical=? AND revision=?',(*target.key(),intent.expected_revision))
-            self._event(c,target,actor,'REQUESTING','REQUESTED',op_id=op)
-            return self._op(c,target.lab,op)
+        old=c.execute('SELECT * FROM idempotency WHERE actor=? AND lab=? AND action=? AND key_hash=?',(actor,target.lab,intent.action,kh)).fetchone()
+        if old:
+            require(not c.execute('SELECT 1 FROM renewal_jobs WHERE op_id=?',(old['op_id'],)).fetchone(),'LC_CONFLICT','Managed renewal requires its orchestrator',409)
+            require(old['request_hash']==bound,'LC_CONFLICT','Idempotency request differs',409)
+            return self._op(c,target.lab,old['op_id'])
+        d=self._target(c,target)
+        require(d['revision']==intent.expected_revision and d['health'] not in ('UNKNOWN','BLOCKED'),'LC_CONFLICT','Target revision or state conflict',409)
+        require(not c.execute("SELECT 1 FROM operations WHERE lab=? AND kind=? AND logical=? AND state NOT IN ('FAILED','SUCCEEDED','ROLLED_BACK')",target.key()).fetchone(),'LC_CONFLICT','Target has open operation',409)
+        require(c.execute('SELECT count(*) FROM operations WHERE lab=?',(target.lab,)).fetchone()[0]<self.limits.operations_per_lab,'LC_QUOTA','Operation limit reached',409)
+        op=uid('lcop');at=iso(now())
+        c.execute("""INSERT INTO operations(op_id,lab,kind,logical,action,state,expected_revision,revision,request_hash,predecessor_id,key_source_id,issuer_object_id,normal_actor,normal_operation,normal_idem,clock_id,reason,created_at,updated_at)
+            VALUES(?,?,?,?,?,'REQUESTING',?,0,?,?,?,?,?,?,?,?, 'REQUESTED',?,?)""",(op,*target.key(),intent.action,intent.expected_revision,intent.request_hash,intent.predecessor_id,intent.key_source_id,intent.issuer_object_id,actor,'lifecycle-'+intent.action,op,intent.clock_id,at,at))
+        c.execute('INSERT INTO idempotency VALUES(?,?,?,?,?,?)',(actor,target.lab,intent.action,kh,bound,op))
+        c.execute('UPDATE deployments SET revision=revision+1 WHERE lab=? AND kind=? AND logical=? AND revision=?',(*target.key(),intent.expected_revision))
+        self._event(c,target,actor,'REQUESTING','REQUESTED',op_id=op)
+        return self._op(c,target.lab,op)
 
     def operation(self,lab,op_id):
         safe_id(lab)
@@ -291,6 +338,7 @@ class LifecycleStore:
         safe_id(lab);safe_id(actor);require(isinstance(change,Transition),'INVALID_REQUEST','Expected typed transition',422)
         with self._transaction(write=True) as c:
             op=self._op(c,lab,op_id);target=Target(lab=lab,kind=op['kind'],logical=op['logical'])
+            require(not c.execute('SELECT 1 FROM renewal_jobs WHERE op_id=?',(op_id,)).fetchone(),'LC_CONFLICT','Managed renewal requires its orchestrator',409)
             require(op['revision']==change.expected_op_revision,'LC_CONFLICT','Operation revision conflict',409)
             require(op['revision']<self.limits.transitions_per_operation,'LC_QUOTA','Transition limit reached',409)
             require(FOUNDATION_EDGES.get((op['state'],change.state))==change.reason,'LC_CONFLICT','Transition not enabled in foundation',409)
@@ -304,6 +352,7 @@ class LifecycleStore:
         safe_id(lab);safe_id(actor);require(isinstance(attempt,Attempt),'INVALID_REQUEST','Expected typed attempt',422)
         with self._transaction(write=True) as c:
             op=self._op(c,lab,op_id);target=Target(lab=lab,kind=op['kind'],logical=op['logical'])
+            require(not c.execute('SELECT 1 FROM renewal_jobs WHERE op_id=?',(op_id,)).fetchone(),'LC_CONFLICT','Managed renewal requires its orchestrator',409)
             require(op['state']=='REQUESTING' and attempt.stage=='REQUESTING' and attempt.result in ('TEMPORARY_FAILURE','FAILED','UNKNOWN'),
                     'LC_CONFLICT','Attempt stage not enabled in foundation',409)
             require({'TEMPORARY_FAILURE':'TEMPORARY_FAILURE','FAILED':'FAILED_BEFORE_EFFECT','UNKNOWN':'OUTCOME_UNKNOWN'}[attempt.result]==attempt.reason,'LC_CONFLICT','Attempt result and reason differ',409)

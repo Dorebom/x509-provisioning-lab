@@ -33,17 +33,17 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Run integration and regression tests (strict skip gate)
         shell: pwsh
-        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-v040-ws02')
+        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-v040-ws03')
       - name: Upload matrix job evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: x509lab-v040-ws02-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: x509lab-v040-ws03-${{ matrix.os }}-py${{ matrix.python-version }}
           path: |
-            ${{ runner.temp }}/x509lab-v040-ws02/*.txt
-            ${{ runner.temp }}/x509lab-v040-ws02/integration-ci.json
-            ${{ runner.temp }}/x509lab-v040-ws02/*_SOURCE.zip
-            ${{ runner.temp }}/x509lab-v040-ws02/*_SOURCE_RECEIPT.json
+            ${{ runner.temp }}/x509lab-v040-ws03/*.txt
+            ${{ runner.temp }}/x509lab-v040-ws03/integration-ci.json
+            ${{ runner.temp }}/x509lab-v040-ws03/*_SOURCE.zip
+            ${{ runner.temp }}/x509lab-v040-ws03/*_SOURCE_RECEIPT.json
           if-no-files-found: error
 
   reproducible-release:
@@ -56,7 +56,7 @@ jobs:
           python-version: '3.13'
       - uses: actions/download-artifact@v4
         with:
-          pattern: x509lab-v040-ws02-*
+          pattern: x509lab-v040-ws03-*
           path: ${{ runner.temp }}/matrix-evidence
       - name: Compare and verify actual canonical ZIPs across all four environments
         shell: bash
@@ -64,14 +64,14 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/validated-source"
           python scripts/check_release_matrix.py "$RUNNER_TEMP/matrix-evidence" | tee "$RUNNER_TEMP/validated-source/matrix-validation.json"
-          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws02-ubuntu-latest-py3.13/"*_SOURCE.zip "$RUNNER_TEMP/validated-source/"
-          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws02-ubuntu-latest-py3.13/"*_SOURCE_RECEIPT.json "$RUNNER_TEMP/validated-source/"
+          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws03-ubuntu-latest-py3.13/"*_SOURCE.zip "$RUNNER_TEMP/validated-source/"
+          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws03-ubuntu-latest-py3.13/"*_SOURCE_RECEIPT.json "$RUNNER_TEMP/validated-source/"
           cd "$RUNNER_TEMP/validated-source"
           sha256sum *_SOURCE.zip *_SOURCE_RECEIPT.json matrix-validation.json > SHA256SUMS
           printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT.txt
       - name: Upload validated development source package (not publication approval)
         uses: actions/upload-artifact@v4
         with:
-          name: x509lab-v0.4.0-ws02-validated-source
+          name: x509lab-v0.4.0-ws03-validated-source
           path: ${{ runner.temp }}/validated-source/
           if-no-files-found: error

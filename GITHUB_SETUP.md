@@ -1,6 +1,6 @@
 # GitHub release setup
 
-> Historical v0.3.0 release instructions below. For v0.4.0.dev2, use a development branch and [WS-02](docs/V040_WS02_ja.md). Do not create a final release tag.
+> Historical v0.3.0 release instructions below. For v0.4.0.dev3, use a development branch and [WS-03](docs/V040_WS03_ja.md). Do not create a final release tag.
 
 Repository: `Dorebom/x509-provisioning-lab` · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
