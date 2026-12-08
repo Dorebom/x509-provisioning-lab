@@ -1,6 +1,6 @@
 # GitHub release setup
 
-> Historical v0.3.0 release instructions below. For v0.4.0.dev6 WS-06 FIX01, use a development branch and [WS-06 FIX01](docs/V040_WS06_FIX01_ja.md). Historical-source compatibility requires full Git history or explicitly supplied pinned extracted sources. Do not create a final release tag.
+> Current candidate: v0.4.0rc1 (WS-07). Follow [RC1 release and assessment guide](docs/V040_WS07_RC1_ja.md) for current CI and publication gates. Historical v0.3.0 instructions follow below. Do not create a final v0.4.0 tag from an RC1 commit.
 
 Repository: `Dorebom/x509-provisioning-lab` · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 

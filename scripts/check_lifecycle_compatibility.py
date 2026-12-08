@@ -57,7 +57,7 @@ def run(src,code,art,*args):
 # Existing verified 24-profile upgrade oracle, executed under the actual v0.3.0
 # runtime. Old exports and their audit rows remain part of the fixture.
 V030_OLD=OLD_WS04.replace("assert GENERATOR_VERSION=='0.3.0-ws03'","from x509_provisioning_lab import __version__\nassert __version__=='0.3.0' and GENERATOR_VERSION=='0.3.0-ws03'")
-V030_NEW=NEW_WS05.replace("'source':'WS-04 actual source','target':'WS-05'","'source':'v0.3.0 actual source','target':'WS-06'")
+V030_NEW=NEW_WS05.replace("'source':'WS-04 actual source','target':'WS-05'","'source':'v0.3.0 actual source','target':'WS-07'")
 V030_NEW=V030_NEW.replace("print(json.dumps({'status':'PASS'", "from x509_provisioning_lab.lifecycle.gateway import LifecycleGateway\nfrom x509_provisioning_lab.lifecycle.scope import LifecycleScope\ng=LifecycleGateway(n,enabled=True)\nassert g.readiness(LifecycleScope('admin',admin=True),'lab')['schema']==5\nwith g._store._transaction() as c:assert c.execute('SELECT count(*) FROM deployments').fetchone()[0]==0\nassert snapshots()==now\nprint(json.dumps({'status':'PASS','no_implicit_lifecycle_registration':True")
 
 COMMON=r'''

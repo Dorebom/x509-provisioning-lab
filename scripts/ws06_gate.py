@@ -44,7 +44,7 @@ def check_inventory(path,total):
 def check_compatibility(r):
     a=r['v030'];b=r['ws05']
     if not (r['schema']=='x509lab.ws06-compatibility/v1' and r['status']=='PASS' and r['baselines']==BASELINES and a['status']=='PASS'
-            and a['source']=='v0.3.0 actual source' and a['target']=='WS-06'
+            and a['source']=='v0.3.0 actual source' and a['target']=='WS-07'
             and a['runs_replayed_and_inspected']==24 and a['public_bundles_verified']==48 and a['private_exports_verified_and_audited']==48
             and a['old_private_export_audit_rows_retained']==48 and a['normal_schema']==2 and a['fault_schema']==1
             and all(a[k] is True for k in ('normal_unchanged','old_fault_rows_and_files_unchanged','no_implicit_lifecycle_registration'))

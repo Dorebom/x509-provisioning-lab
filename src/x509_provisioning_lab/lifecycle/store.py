@@ -255,7 +255,7 @@ class LifecycleStore:
     def check_integrity(self):
         with self._transaction(write=True) as c:
             self._check_journal(c,legacy=False)
-        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS06','execution_available':True}
+        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS07','execution_available':True}
 
     def _check_journal(self,c,*,legacy,ws02=False,ws04=True,ws05=True):
         require([r[0] for r in c.execute('PRAGMA quick_check')]==['ok'] and not c.execute('PRAGMA foreign_key_check').fetchone(),

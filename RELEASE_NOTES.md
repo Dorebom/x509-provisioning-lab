@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.4.0rc1 — Certificate Lifecycle Lab (WS-07 candidate)
+
+- Retain WS-06 FIX01 runtime functionality and Normal/Fault/Lifecycle schemas 2/1/5; update version and readiness stage only.
+- Refresh bilingual READMEs, security guidance and release procedures.
+- Require all 506 pinned test IDs, per-test outcomes, exact platform skip IDs, acceptance mapping, historical compatibility and actual four-platform canonical ZIP comparison. Bind each CI job to the checkout SHA and checksum the exported source-commit file.
+- Candidate package: `x509-provisioning-lab_v0.4.0_RC1_SOURCE.zip`; `RELEASE_CANDIDATE`. Independent approval and final publication remain external. Native lifecycle TLS (P1) and multi-DUT (P2) are deferred. See [RC1 assessment and publication guide](docs/V040_WS07_RC1_ja.md).
+
 ## v0.4.0.dev6 — WS-06 FIX01 SQLite Journal Concurrency Hardening (development)
 
 - Inspect each SQLite sidecar with one non-following leaf stat; tolerate only optional sidecar disappearance, while retaining parent/link/reparse/hardlink/regular-file checks and strict main DB checks.

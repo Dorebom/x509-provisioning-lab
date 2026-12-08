@@ -1,4 +1,4 @@
-"""Run WS-06's platform-local suite with explicit skip policy and source packaging.
+"""Run WS-07 RC1's platform-local suite with explicit skip policy and source packaging.
 
 This is a CI evidence producer, not an independent release approval. A Windows
 job must actually exercise both Junction tests. OpenSSL CLI must be version 3+.
@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from package_source import VERSION, PACKAGE_STEM, WORK_PACKAGE, REVIEW_STATUS
 from ci_diagnostics import run_logged, summarize_progress, test_timeout_seconds
 from ws06_gate import check_inventory, check_compatibility
-MIN_TESTS=501
+from ws07_gate import MIN_TESTS, REVISION, check_outcomes, checked_out_commit
 ROOT=Path(__file__).resolve().parents[1]
 REQUIRED_JUNCTION=('test_H12_real_windows_junction_rejected','test_windows_fault_junction_reserved')
 
@@ -32,12 +32,13 @@ def main():
                         help='Require real file symlinks even on Windows (formal matrix gate)')
     parser.add_argument('--baseline-v030',type=Path,help='Offline extracted, pinned v0.3.0 source')
     parser.add_argument('--baseline-ws05',type=Path,help='Offline extracted, pinned WS-05 source')
+    parser.add_argument('--source-commit', help='Expected Git checkout SHA (required for official CI evidence)')
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
-    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-06','revision':'INTEGRATION_COMPATIBILITY_FIX01','at':datetime.now(timezone.utc).isoformat(),
+    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-07','revision':REVISION,'at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
-            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-06 development verification only; four matrix jobs and independent review are required. This is not publication approval.']}
+            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-07 RC1 verification only; independent review and publication approval remain external.']}
     errors=[]
     # Timestamp-based pyc caches can survive an overlay extraction of a
     # reproducible ZIP when both mtime and source length match. A fresh cache
@@ -61,6 +62,7 @@ def main():
         result['checks'][name]=evidence
         return evidence['exit_code'],log
     try:
+        result['source_commit']=checked_out_commit(args.source_commit) if args.source_commit else None
         executable=shutil.which('openssl')
         if executable is None:raise RuntimeError('OpenSSL CLI unavailable')
         rc,version=record('openssl',[executable,'version'],20)
@@ -98,6 +100,7 @@ def main():
         if set(skips)!=allowed:errors.append('Unexpected skip set: '+str(skips))
         if not errors:
             result['test_inventory']=check_inventory(progress_path,int(ran[1]))
+            result['rc1_outcomes']=check_outcomes(progress_path,int(ran[1]),os.name=='nt')
             cmd=[sys.executable,'scripts/check_lifecycle_compatibility.py']
             for flag,path in (('--v030',args.baseline_v030),('--ws05',args.baseline_ws05)):
                 if path is not None:cmd += [flag,str(path.resolve())]
@@ -120,12 +123,12 @@ def main():
                             receipt['archive']!=PACKAGE_STEM+'_SOURCE.zip' or
                             receipt.get('work_package')!=WORK_PACKAGE or
                             receipt.get('review_status')!=REVIEW_STATUS):
-                            errors.append('Wrong WS-06 development build metadata')
+                            errors.append('Wrong WS-07 RC1 build metadata')
                         import hashlib
                         if hashlib.sha256((ROOT/'MANIFEST.sha256').read_bytes()).hexdigest()!=receipt['manifest_sha256']:
                             errors.append('Committed source manifest differs from generated manifest')
         if not errors:result['status']='PASS'
-    except (RuntimeError,OSError,ValueError,KeyError) as exc:errors.append(str(exc))
+    except (RuntimeError,OSError,ValueError,KeyError,TypeError) as exc:errors.append(str(exc))
     finally:
         result['errors']=errors
         (out/'integration-ci.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')

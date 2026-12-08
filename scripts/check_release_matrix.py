@@ -1,4 +1,4 @@
-"""Validate all four strict WS-06 development jobs, actual canonical ZIPs and receipts."""
+"""Validate all four strict WS-07 RC1 jobs, actual canonical ZIPs and receipts."""
 import hashlib
 import json
 import re
@@ -17,9 +17,12 @@ else:
     from verify_archive import verify
     from package_source import VERSION, TARGET_RELEASE, WORK_PACKAGE, PACKAGE_STEM, REVIEW_STATUS
 
-MIN_TESTS = 501
+if __package__:
+    from .ws07_gate import MIN_TESTS, REVISION, check_commit, check_outcomes, checked_out_commit
+else:
+    from ws07_gate import MIN_TESTS, REVISION, check_commit, check_outcomes, checked_out_commit
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = {(os, py): f'x509lab-v040-ws06-fix01-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
+EXPECTED = {(os, py): f'x509lab-v040-ws07-rc1-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
 LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm'}
 JUNCTIONS = {'test_windows_fault_junction_reserved', 'test_H12_real_windows_junction_rejected'}
 ARCHIVE = PACKAGE_STEM+'_SOURCE.zip'
@@ -27,12 +30,14 @@ RECEIPT = PACKAGE_STEM+'_SOURCE_RECEIPT.json'
 IDENTITY = {'archive', 'archive_bytes', 'archive_sha256', 'manifest_sha256', 'file_count', 'archive_format', 'version', 'review_status'}
 
 
-def check(base, *, expected_manifest_sha256=None):
+def check(base, *, expected_source_commit, expected_manifest_sha256=None):
+    check_commit(expected_source_commit,expected_source_commit)
     identities = []
     for (os, py), folder in EXPECTED.items():
         r = json.loads((base / folder / 'integration-ci.json').read_text(encoding='utf-8'))
-        if not (r['work_package'] == 'WS-06' and r['revision'] == 'INTEGRATION_COMPATIBILITY_FIX01' and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
+        if not (r['work_package'] == 'WS-07' and r['revision'] == REVISION and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
             raise ValueError('Invalid job evidence: ' + folder)
+        check_commit(r.get('source_commit'),expected_source_commit)
         if not (r['tests']['total'] >= MIN_TESTS and set(r['tests']['skipped']) == (set() if os.startswith('windows') else JUNCTIONS) and r['link_checks'] == dict.fromkeys(LINKS, 'file_symlink') and all(r['checks'][k]['exit_code'] == 0 for k in ('openssl', 'tests', 'compatibility', 'package', 'archive-validation'))):
             raise ValueError('Test evidence incomplete: ' + folder)
         progress = r['test_progress']
@@ -44,6 +49,8 @@ def check(base, *, expected_manifest_sha256=None):
         directory=base/folder
         if check_inventory(directory/'test-progress.txt',r['tests']['total'])!=r['test_inventory']:
             raise ValueError('Test inventory evidence differs: '+folder)
+        if check_outcomes(directory/'test-progress.txt',r['tests']['total'],os.startswith('windows'))!=r['rc1_outcomes']:
+            raise ValueError('RC1 test outcome evidence differs: '+folder)
         compatibility=json.loads((directory/'compatibility.txt').read_text(encoding='utf-8'))
         if check_compatibility(compatibility)!=r['compatibility']:
             raise ValueError('Compatibility evidence differs: '+folder)
@@ -81,13 +88,14 @@ def check(base, *, expected_manifest_sha256=None):
         with zipfile.ZipFile(path) as z:
             if hashlib.sha256(z.read('x509-provisioning-lab/MANIFEST.sha256')).hexdigest() != identity['manifest_sha256']:
                 raise ValueError('Archive manifest differs from job evidence: ' + folder)
-    return {'status': 'PASS', 'jobs': len(identities), 'archive_identity': identity, 'actual_archive_bytes_compared': True, 'historical_compatibility_jobs':len(identities), 'required_test_ids_verified':True, 'independent_approval': 'EXTERNAL_REQUIRED'}
+    return {'status': 'PASS', 'jobs': len(identities), 'archive_identity': identity, 'actual_archive_bytes_compared': True, 'historical_compatibility_jobs':len(identities), 'required_test_ids_verified':True, 'source_commit':expected_source_commit,'rc1_outcomes_verified':True,'independent_approval': 'EXTERNAL_REQUIRED'}
 
 
 if __name__ == '__main__':
     try:
         manifest_hash = hashlib.sha256((ROOT / 'MANIFEST.sha256').read_bytes()).hexdigest()
-        print(json.dumps(check(Path(sys.argv[1]), expected_manifest_sha256=manifest_hash), indent=2))
+        commit=checked_out_commit(sys.argv[2])
+        print(json.dumps(check(Path(sys.argv[1]), expected_source_commit=commit, expected_manifest_sha256=manifest_hash), indent=2))
     except (OSError, ValueError, KeyError, TypeError, IndexError, zipfile.BadZipFile) as e:
         print(json.dumps({'status': 'FAIL', 'detail': str(e)}))
         sys.exit(1)

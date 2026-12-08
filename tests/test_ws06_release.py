@@ -16,6 +16,8 @@ import verify_archive as verifier
 import check_release_matrix as matrix
 from test_ws06_integration_gate import synthetic_compatibility, synthetic_progress
 from ws06_gate import check_inventory
+from ws07_gate import check_outcomes, required_ids, JUNCTION_IDS
+FIXTURE_COMMIT="a"*40
 class ReleaseTests(unittest.TestCase):
     def _archive_bytes(self, directory):
         result = pkg.package(Path(directory))
@@ -143,7 +145,7 @@ class ReleaseTests(unittest.TestCase):
             directory.mkdir()
             shutil.copyfile(generated / matrix.ARCHIVE, directory / matrix.ARCHIVE)
             shutil.copyfile(generated / matrix.RECEIPT, directory / matrix.RECEIPT)
-            r = {'work_package': 'WS-06', 'revision': 'INTEGRATION_COMPATIBILITY_FIX01', 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
+            r = {'work_package': 'WS-07', 'revision': matrix.REVISION, 'source_commit': FIXTURE_COMMIT, 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
                  'python': py + '.1', 'platform': 'Windows-11' if os.startswith('windows') else 'Linux-test',
                  'tests': {'total': matrix.MIN_TESTS, 'skipped': [] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},
                  'link_checks': dict.fromkeys(matrix.LINKS, 'file_symlink'),
@@ -151,7 +153,11 @@ class ReleaseTests(unittest.TestCase):
                  'archive_identity': identity.copy()}
             r['checks']['tests'].update(timed_out=False, timeout_seconds=1200 if os.startswith('windows') else 600)
             r['test_progress'] = {'valid': True, 'started': matrix.MIN_TESTS, 'finished': matrix.MIN_TESTS, 'in_flight': None}
-            count=synthetic_progress(directory/'test-progress.txt')
+            progress=directory/'test-progress.txt'
+            ids=sorted(required_ids());skip=set() if os.startswith('windows') else JUNCTION_IDS
+            progress.write_text(''.join(json.dumps({'event':'START','test':t})+'\n'+json.dumps({'event':'FINISH','test':t,'seconds':0.1,'outcome':'SKIP' if t in skip else 'PASS'})+'\n' for t in ids),encoding='utf-8')
+            count=len(ids)
+            r['rc1_outcomes']=check_outcomes(progress,count,os.startswith('windows'))
             r['test_inventory']=check_inventory(directory/'test-progress.txt',count)
             r['compatibility']=synthetic_compatibility()
             (directory/'compatibility.txt').write_text(json.dumps(r['compatibility']),encoding='utf-8')
@@ -163,47 +169,51 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             path, r = self._matrix_fixture(base)
-            self.assertEqual(matrix.check(base)['jobs'], 4)
-            for revision in ('RC1', 'RC2', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK', 'FAILURE_ROLLBACK_FIX01', 'SCENARIO_API', 'INTEGRATION_COMPATIBILITY'):
+            self.assertEqual(matrix.check(base, expected_source_commit=FIXTURE_COMMIT)['jobs'], 4)
+            r['source_commit']='b'*40;path.write_text(json.dumps(r), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError,'source commit mismatch'):
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
+            r['source_commit']=FIXTURE_COMMIT;path.write_text(json.dumps(r), encoding='utf-8')
+            for revision in ('RC1', 'RC2', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK', 'FAILURE_ROLLBACK_FIX01', 'SCENARIO_API', 'INTEGRATION_COMPATIBILITY', 'INTEGRATION_COMPATIBILITY_FIX01'):
                 r['revision'] = revision
                 path.write_text(json.dumps(r), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, 'Invalid job evidence'):
-                    matrix.check(base)
-            r['revision'] = 'INTEGRATION_COMPATIBILITY_FIX01'; r['tests']['total'] = matrix.MIN_TESTS-1
+                    matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
+            r['revision'] = matrix.REVISION; r['tests']['total'] = matrix.MIN_TESTS-1
             path.write_text(json.dumps(r), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'Test evidence incomplete'):
-                matrix.check(base)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
             r['tests']['total'] = matrix.MIN_TESTS
             for key, value in [('timed_out', True), ('timeout_seconds', 1)]:
                 original = r['checks']['tests'][key]
                 r['checks']['tests'][key] = value
                 path.write_text(json.dumps(r), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, 'progress or timeout'):
-                    matrix.check(base)
+                    matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
                 r['checks']['tests'][key] = original
             r['test_progress']['finished'] -= 1
             path.write_text(json.dumps(r), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'progress or timeout'):
-                matrix.check(base)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
             r['test_progress']['finished'] += 1
             r['archive_identity']['archive_sha256'] = 'c'*64
             path.write_text(json.dumps(r), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'mismatch'):
-                matrix.check(base)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
             del r['archive_identity']['archive_sha256']
             path.write_text(json.dumps(r), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'incomplete'):
-                matrix.check(base)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
             path.unlink()
             with self.assertRaises(OSError):
-                matrix.check(base)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
 
     def test_final_receipt_is_build_metadata_not_approval(self):
         with tempfile.TemporaryDirectory() as d:
             r = pkg.package(Path(d))
             self.assertEqual(r['archive'], matrix.ARCHIVE)
-            self.assertEqual(r['work_package'], 'WS06_FIX01')
-            self.assertEqual(r['review_status'], 'DEVELOPMENT_BUILD')
+            self.assertEqual(r['work_package'], 'WS07_RC1')
+            self.assertEqual(r['review_status'], 'RELEASE_CANDIDATE')
             self.assertEqual(r['usage'], 'TEST_ONLY')
             self.assertEqual(json.loads((Path(d) / matrix.RECEIPT).read_text(encoding='utf-8'))['archive_sha256'], r['archive_sha256'])
 
@@ -212,21 +222,21 @@ class ReleaseTests(unittest.TestCase):
             base = Path(d)
             path, r = self._matrix_fixture(base)
             manifest = r['archive_identity']['manifest_sha256']
-            self.assertTrue(matrix.check(base, expected_manifest_sha256=manifest)['actual_archive_bytes_compared'])
+            self.assertTrue(matrix.check(base, expected_source_commit=FIXTURE_COMMIT, expected_manifest_sha256=manifest)['actual_archive_bytes_compared'])
             with self.assertRaisesRegex(ValueError, 'checked-out source manifest'):
-                matrix.check(base, expected_manifest_sha256='f'*64)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT, expected_manifest_sha256='f'*64)
             archive = path.parent / matrix.ARCHIVE
             raw = archive.read_bytes()
             archive.write_bytes(raw + b'outside-archive')
             with self.assertRaisesRegex(ValueError, 'Archive bytes differ'):
-                matrix.check(base)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
             archive.unlink()
             with self.assertRaises(OSError):
-                matrix.check(base)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
             archive.write_bytes(raw)
             receipt = path.parent / matrix.RECEIPT
             metadata = json.loads(receipt.read_text(encoding='utf-8'))
             metadata['work_package'] = 'WS06_RC2'
             receipt.write_text(json.dumps(metadata), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'Invalid final receipt'):
-                matrix.check(base)
+                matrix.check(base, expected_source_commit=FIXTURE_COMMIT)

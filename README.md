@@ -2,12 +2,11 @@
 
 [日本語](README_ja.md) · [Release notes](RELEASE_NOTES.md) · [Security](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.4.0.dev6 — Certificate Lifecycle Lab / WS-06 FIX01.** A Python toolkit for local, disposable X.509 issuance, provisioning and negative certificate tests. Create a test root, independent issuing CAs, DUT and peer credentials, and controlled invalid certificate fixtures. Use authenticated REST APIs, Swagger UI or local CLI commands.
+**Version 0.4.0rc1 — Certificate Lifecycle Lab / WS-07 RC1.** A Python toolkit for local, disposable X.509 issuance, provisioning and negative certificate tests. Create a test root, independent issuing CAs, DUT and peer credentials, and controlled invalid certificate fixtures. Use authenticated REST APIs, Swagger UI or local CLI commands.
 
-> **TEST ONLY.** Not a production CA, a general RFC 5280 path validator, or a real-device lifecycle orchestrator. Never install lab roots in system-wide trust, use real credentials, or expose this service to the internet. Fault operations are disabled by default.
+> **TEST ONLY.** Not a production CA, a general RFC 5280 path validator, or a real-device lifecycle orchestrator. Never install lab roots in system-wide trust, use real credentials, or expose this service to the internet. Fault and Lifecycle operations are disabled by default.
 
-> Development build: WS-06 validates the WS-05 Lifecycle API/CLI with real loopback HTTP(S), pinned historical-source compatibility and strict test-ID gating. No real-device installation or Lifecycle-driven native TLS. See [WS-06 verification](docs/V040_WS06_ja.md) and [WS-05 usage](docs/V040_WS05_ja.md).
-> FIX01: [SQLite journal concurrency hardening](docs/V040_WS06_FIX01_ja.md); runtime and schema versions unchanged.
+> **Release candidate (not final publication).** WS-07 retains WS-06 FIX01 behavior and adds commit-bound CI evidence, per-test outcomes and acceptance-map validation. New matrix CI and external independent approval are required. See [RC1 release guide](docs/V040_WS07_RC1_ja.md) and [Lifecycle usage](docs/V040_WS05_ja.md).
 
 ## What is available
 
@@ -17,7 +16,7 @@
 | Issuance and generations | Issue and renew DUT/peer certificates, reuse or rotate keys, pin historical generations, verify at an explicit time, simulate revocation |
 | Fault injection | 24 controlled fault profiles; immutable scenario/run references; independent inspection; 12 REST operations and 11 CLI commands |
 | Exports and access | Side-specific public bundles, separately authorized and audited leaf-key exports; scoped tokens; separate normal and fault storage |
-| Lifecycle (development) | Independent validity, pinned renewal, fenced simulated application and rollback, local cryptographic proof, bounded scenario runs and reports |
+| Lifecycle (simulated) | Independent validity, pinned renewal, fenced simulated application and rollback, local cryptographic proof, bounded scenario runs and reports |
 | Release integrity | Deterministic source ZIP, complete SHA-256 manifest, exact canonical ZIP verification; Windows/Linux CI matrix |
 
 ```mermaid
@@ -29,11 +28,15 @@ flowchart LR
     F --> I[Generator and inspector]
     I --> FD[(Fault store / schema 1)]
     FD --> B[DUT or peer fixture bundle]
+    U --> L[Opt-in Lifecycle service]
+    DB -->|Pinned generations| L
+    L --> LD[(Lifecycle store / schema 5)]
+    LD --> S[Simulated DUT / peer and run reports]
 ```
 
 ## Install and run
 
-Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.4.0_WS06_FIX01_SOURCE.zip` from a reviewed development build. GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
+Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.4.0_RC1_SOURCE.zip` from a verified candidate build. GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
 
 Windows PowerShell, from the repository root:
 
@@ -54,7 +57,7 @@ python3 -m venv .venv
 .venv/bin/python run_tests.py
 ```
 
-The runtime version is `0.4.0.dev6`. Source execution is the recommended model; see the [legacy quick start](docs/LEGACY_QUICKSTART.md) for the direct-CA CLI.
+The runtime version is `0.4.0rc1`. Source execution is the recommended model; see the [legacy quick start](docs/LEGACY_QUICKSTART.md) for the direct-CA CLI.
 
 ### Normal certificate API
 
@@ -85,7 +88,7 @@ python scripts/verify_archive.py PATH_TO_ZIP --canonical
 python scripts/package_source.py --out-dir ../release-output
 ```
 
-The strict verifier reconstructs the canonical ZIP from validated members and compares every byte. The receipt describes the build, not an independent approval. Only publish after reviewing the final commit's four test jobs, reproducible-release job and independent assessment. See the [historical v0.3.0 finalization guide](docs/V030_FINAL_RELEASE_ja.md); do not publish WS-05 as a final release. The deterministic ZIP excludes runtime credentials; do not use an ordinary archive of a working directory. SHA-256 / manifest verification does not authenticate the publisher by itself.
+The strict verifier reconstructs the canonical ZIP from validated members and compares every byte. The receipt describes the build, not an independent approval. Only publish after reviewing the final commit's four test jobs, reproducible-release job and independent assessment. See the [v0.4.0 RC1 release guide](docs/V040_WS07_RC1_ja.md). RC1 is not the final v0.4.0 package; final version and metadata require their own CI. The deterministic ZIP excludes runtime credentials; do not use an ordinary archive of a working directory. SHA-256 / manifest verification does not authenticate the publisher by itself.
 
 ## Documentation
 
@@ -96,7 +99,9 @@ The strict verifier reconstructs the canonical ZIP from validated members and co
 | [Fault profiles and operation (Japanese)](docs/V030_WS04_ja.md) | 24 profiles, scenario/run/export workflow |
 | [Integration report (Japanese)](docs/V030_WS05_ja.md) | Native TLS, old-version upgrade and test boundaries |
 | [RC2 archive hardening (Japanese)](docs/V030_WS06_RC2_ja.md) | Historical review fix and tests |
-| [Final release procedure (Japanese)](docs/V030_FINAL_RELEASE_ja.md) | Evidence, CI and publication gates |
+| [v0.4.0 RC1 release procedure (Japanese)](docs/V040_WS07_RC1_ja.md) | Candidate, evidence, external review and publication gates |
+| [Lifecycle API and scenario guide (Japanese)](docs/V040_WS05_ja.md) | Registration, renewal, rollback and run reports |
+| [v0.3.0 final release procedure (historical)](docs/V030_FINAL_RELEASE_ja.md) | Earlier publication gates |
 | [Legacy CLI](docs/LEGACY_QUICKSTART.md) | v0.1-compatible direct root/leaf flow |
 
 Historical milestones are in [Release notes](RELEASE_NOTES.md) and `docs/`; the historical reports retain their original version and gate status. For upgrades, stop the service, back up the complete runtime data privately and preserve the database and matching artifacts together. Normal schema 2 and fault schema 1 are unchanged; Lifecycle migrates 1/2/3/4 to 5; downgrade compatibility is not guaranteed. See [normal upgrade guidance](docs/V022_NORMAL_PROFILE_ja.md).

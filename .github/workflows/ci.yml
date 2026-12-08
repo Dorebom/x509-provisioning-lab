@@ -35,17 +35,17 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Run integration and regression tests (strict skip gate)
         shell: pwsh
-        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-v040-ws06-fix01')
+        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-v040-ws07-rc1') --source-commit $env:GITHUB_SHA
       - name: Upload matrix job evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: x509lab-v040-ws06-fix01-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: x509lab-v040-ws07-rc1-${{ matrix.os }}-py${{ matrix.python-version }}
           path: |
-            ${{ runner.temp }}/x509lab-v040-ws06-fix01/*.txt
-            ${{ runner.temp }}/x509lab-v040-ws06-fix01/integration-ci.json
-            ${{ runner.temp }}/x509lab-v040-ws06-fix01/*_SOURCE.zip
-            ${{ runner.temp }}/x509lab-v040-ws06-fix01/*_SOURCE_RECEIPT.json
+            ${{ runner.temp }}/x509lab-v040-ws07-rc1/*.txt
+            ${{ runner.temp }}/x509lab-v040-ws07-rc1/integration-ci.json
+            ${{ runner.temp }}/x509lab-v040-ws07-rc1/*_SOURCE.zip
+            ${{ runner.temp }}/x509lab-v040-ws07-rc1/*_SOURCE_RECEIPT.json
           if-no-files-found: error
 
   reproducible-release:
@@ -58,22 +58,22 @@ jobs:
           python-version: '3.13'
       - uses: actions/download-artifact@v4
         with:
-          pattern: x509lab-v040-ws06-fix01-*
+          pattern: x509lab-v040-ws07-rc1-*
           path: ${{ runner.temp }}/matrix-evidence
       - name: Compare and verify actual canonical ZIPs across all four environments
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/validated-source"
-          python scripts/check_release_matrix.py "$RUNNER_TEMP/matrix-evidence" | tee "$RUNNER_TEMP/validated-source/matrix-validation.json"
-          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws06-fix01-ubuntu-latest-py3.13/"*_SOURCE.zip "$RUNNER_TEMP/validated-source/"
-          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws06-fix01-ubuntu-latest-py3.13/"*_SOURCE_RECEIPT.json "$RUNNER_TEMP/validated-source/"
+          python scripts/check_release_matrix.py "$RUNNER_TEMP/matrix-evidence" "$GITHUB_SHA" | tee "$RUNNER_TEMP/validated-source/matrix-validation.json"
+          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws07-rc1-ubuntu-latest-py3.13/"*_SOURCE.zip "$RUNNER_TEMP/validated-source/"
+          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws07-rc1-ubuntu-latest-py3.13/"*_SOURCE_RECEIPT.json "$RUNNER_TEMP/validated-source/"
           cd "$RUNNER_TEMP/validated-source"
-          sha256sum *_SOURCE.zip *_SOURCE_RECEIPT.json matrix-validation.json > SHA256SUMS
           printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT.txt
-      - name: Upload validated development source package (not publication approval)
+          sha256sum *_SOURCE.zip *_SOURCE_RECEIPT.json matrix-validation.json SOURCE_COMMIT.txt > SHA256SUMS
+      - name: Upload validated RC1 source package (not publication approval)
         uses: actions/upload-artifact@v4
         with:
-          name: x509lab-v0.4.0-ws06-fix01-validated-source
+          name: x509lab-v0.4.0-rc1-validated-source
           path: ${{ runner.temp }}/validated-source/
           if-no-files-found: error

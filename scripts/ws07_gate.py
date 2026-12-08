@@ -1,0 +1,73 @@
+"""RC1-specific outcome, acceptance and source provenance gates (not approval)."""
+import hashlib
+import json
+import re
+import subprocess
+from pathlib import Path
+if __package__:
+    from .ws06_gate import inventory, check_inventory
+else:
+    from ws06_gate import inventory, check_inventory
+ROOT=Path(__file__).resolve().parents[1]
+BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
+MIN_TESTS=506
+REVISION='RELEASE_ASSESSMENT_RC1'
+JUNCTION_IDS={
+    'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
+    'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
+}
+
+def required_ids():
+    d=inventory(); old=set(d['ws05_tests'])|set(d['ws06_added_tests'])|set(d['ws06_fix01_added_tests'])
+    new=json.loads((ROOT/'docs/V040_WS07_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=new['added_tests']
+    if not (new['schema']=='x509lab.ws07-test-inventory/v1' and new['baseline_commit']==BASELINE
+            and new['baseline_required']==len(old)==501 and type(ids) is list
+            and len(ids)==len(set(ids))==5 and not old.intersection(ids)
+            and all(type(s) is str and s for s in ids)):
+        raise ValueError('Invalid RC1 test inventory')
+    return old|set(ids)
+
+def check_acceptance(cases, required):
+    if cases['schema']!='x509lab.ws06-acceptance/v1':raise ValueError('Invalid acceptance mapping schema')
+    rows=cases['cases'];seen=set()
+    for row in rows:
+        name=row['id'];ids=row['tests']
+        if name in seen:raise ValueError('Duplicate acceptance case')
+        seen.add(name)
+        if name=='LT-45':
+            if row['priority']!='P1' or ids:raise ValueError('Deferred native TLS mapping changed')
+        elif name=='LT-48':
+            if row['priority']!='P0' or ids or row.get('additional_gate')!='compatibility':
+                raise ValueError('Historical compatibility mapping changed')
+        elif row['priority']!='P0' or not ids or not set(ids)<=required:
+            raise ValueError('Incomplete P0 acceptance mapping: '+name)
+    if seen!={f'LT-{i:02d}' for i in range(1,51)}:raise ValueError('Acceptance case missing')
+    return {'mapped_p0':49,'deferred_p1':1,'independent_approval':'EXTERNAL_REQUIRED'}
+
+def check_outcomes(path,total,windows):
+    prior=check_inventory(path,total)
+    required=required_ids()
+    with path.open(encoding='utf-8') as f:rows=[json.loads(line) for line in f]
+    done={r['test']:r.get('outcome') for r in rows if r['event']=='FINISH'}
+    if not required<=set(done) or len(done)!=total or total<MIN_TESTS:raise ValueError('Missing required RC1 test IDs')
+    expected_skips=set() if windows else JUNCTION_IDS
+    if {k for k,v in done.items() if v=='SKIP'}!=expected_skips or any(v!='PASS' and not (v=='SKIP' and k in expected_skips) for k,v in done.items()):
+        raise ValueError('Unexpected test outcome or skip ID')
+    acceptance=check_acceptance(json.loads((ROOT/'docs/V040_WS06_ACCEPTANCE.json').read_text(encoding='utf-8')),required)
+    return {'status':'PASS','required_total':len(required),'passed':total-len(expected_skips),'skipped_ids':sorted(expected_skips),
+            'previous_inventory':prior,'acceptance_mapping':acceptance,'progress_sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
+
+def check_commit(value,expected):
+    if type(value) is not str or re.fullmatch(r'[0-9a-f]{40}',value) is None or value!=expected:
+        raise ValueError('CI source commit mismatch or missing')
+    return value
+
+def checked_out_commit(expected):
+    # GitHub Actions explicitly passes its immutable head SHA. Offline ZIP tests
+    # may omit it and cannot be used as official commit-bound evidence.
+    try:
+        actual=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True,timeout=20).strip()
+    except (OSError,subprocess.SubprocessError) as exc:
+        raise ValueError('Cannot establish CI checkout commit') from exc
+    return check_commit(actual,expected)

@@ -39,13 +39,43 @@ def run_with_progress(suite, path: Path, *, stream=None):
         class TimedResult(unittest.TextTestResult):
             def startTest(self, test):
                 self._started = time.monotonic()
+                self._outcome = 'ERROR'  # Fail closed if no result callback occurs.
                 emit({'event': 'START', 'test': test.id()})
                 super().startTest(test)
+
+            def addSuccess(self, test):
+                self._outcome = 'PASS'
+                super().addSuccess(test)
+
+            def addFailure(self, test, err):
+                self._outcome = 'FAIL'
+                super().addFailure(test, err)
+
+            def addError(self, test, err):
+                self._outcome = 'ERROR'
+                super().addError(test, err)
+
+            def addSkip(self, test, reason):
+                self._outcome = 'SKIP'
+                super().addSkip(test, reason)
+
+            def addExpectedFailure(self, test, err):
+                self._outcome = 'EXPECTED_FAILURE'
+                super().addExpectedFailure(test, err)
+
+            def addUnexpectedSuccess(self, test):
+                self._outcome = 'UNEXPECTED_SUCCESS'
+                super().addUnexpectedSuccess(test)
+
+            def addSubTest(self, test, subtest, err):
+                if err is not None:
+                    self._outcome = 'FAIL' if issubclass(err[0], test.failureException) else 'ERROR'
+                super().addSubTest(test, subtest, err)
 
             def stopTest(self, test):
                 elapsed = round(time.monotonic() - self._started, 6)
                 super().stopTest(test)
-                emit({'event': 'FINISH', 'test': test.id(), 'seconds': elapsed})
+                emit({'event': 'FINISH', 'test': test.id(), 'seconds': elapsed, 'outcome': self._outcome})
 
         kwargs = {'verbosity': 2, 'resultclass': TimedResult}
         if stream is not None:
