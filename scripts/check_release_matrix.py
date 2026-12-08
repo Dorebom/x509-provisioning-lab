@@ -1,4 +1,4 @@
-"""Validate all four strict WS-04 development jobs, actual canonical ZIPs and receipts."""
+"""Validate all four strict WS-04 FIX01 development jobs, actual canonical ZIPs and receipts."""
 import hashlib
 import json
 import re
@@ -7,15 +7,17 @@ import zipfile
 from pathlib import Path
 
 if __package__:
+    from .ci_diagnostics import test_timeout_seconds
     from .verify_archive import verify
     from .package_source import VERSION, TARGET_RELEASE, WORK_PACKAGE, PACKAGE_STEM, REVIEW_STATUS
 else:
+    from ci_diagnostics import test_timeout_seconds
     from verify_archive import verify
     from package_source import VERSION, TARGET_RELEASE, WORK_PACKAGE, PACKAGE_STEM, REVIEW_STATUS
 
-MIN_TESTS = 441
+MIN_TESTS = 447
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = {(os, py): f'x509lab-v040-ws04-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
+EXPECTED = {(os, py): f'x509lab-v040-ws04-fix01-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
 LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link'}
 JUNCTIONS = {'test_windows_fault_junction_reserved', 'test_H12_real_windows_junction_rejected'}
 ARCHIVE = PACKAGE_STEM+'_SOURCE.zip'
@@ -27,10 +29,16 @@ def check(base, *, expected_manifest_sha256=None):
     identities = []
     for (os, py), folder in EXPECTED.items():
         r = json.loads((base / folder / 'integration-ci.json').read_text(encoding='utf-8'))
-        if not (r['work_package'] == 'WS-04' and r['revision'] == 'FAILURE_ROLLBACK' and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
+        if not (r['work_package'] == 'WS-04' and r['revision'] == 'FAILURE_ROLLBACK_FIX01' and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
             raise ValueError('Invalid job evidence: ' + folder)
         if not (r['tests']['total'] >= MIN_TESTS and set(r['tests']['skipped']) == (set() if os.startswith('windows') else JUNCTIONS) and r['link_checks'] == dict.fromkeys(LINKS, 'file_symlink') and all(r['checks'][k]['exit_code'] == 0 for k in ('openssl', 'tests', 'package', 'archive-validation'))):
             raise ValueError('Test evidence incomplete: ' + folder)
+        progress = r['test_progress']
+        execution = r['checks']['tests']
+        if not (execution['timed_out'] is False and execution['timeout_seconds'] == test_timeout_seconds('nt' if os.startswith('windows') else 'posix')
+                and progress['valid'] is True and progress['started'] == progress['finished'] == r['tests']['total']
+                and progress['in_flight'] is None):
+            raise ValueError('Test progress or timeout evidence incomplete: ' + folder)
         a = r['archive_identity']
         if (set(a) != IDENTITY or a['version'] != VERSION or a['archive_format'] != 'canonical-stored-v1' or a['review_status'] != REVIEW_STATUS or a['archive'] != ARCHIVE
                 or any(not isinstance(a[k], str) or not re.fullmatch(r'[0-9a-f]{64}', a[k]) for k in ('archive_sha256', 'manifest_sha256'))

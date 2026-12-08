@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.4.0.dev4 — WS-04 FIX01 (CI timeout & diagnostics)
+
+- Windows test subprocess budget increased from 600 to 1200 seconds; Linux remains 600 seconds. Matrix job timeout is 30 minutes.
+- Preserve strict skip/link/manifest/archive gates; never pass a timed-out or incomplete suite.
+- Record per-test START/FINISH and elapsed duration in `test-progress.txt`, including last active test and ten slowest completed tests in `integration-ci.json`.
+- 6 added diagnostics regression tests (447 cumulative). Runtime, database schemas and lifecycle contracts unchanged.
+- Development build only; Windows confirmation and four-environment reproducibility remain required.
+
+
 ## v0.4.0.dev4 — WS-04 Failure & Rollback Engine (development)
 
 - Add simulated Leaf application and explicit old/new/unknown reconciliation with durable fencing and fresh P-256 challenge proof; do not infer application from issuance.

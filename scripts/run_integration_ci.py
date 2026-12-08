@@ -1,4 +1,4 @@
-"""Run WS-04's platform-local suite with explicit skip policy and source packaging.
+"""Run WS-04 FIX01's platform-local suite with explicit skip policy and source packaging.
 
 This is a CI evidence producer, not an independent release approval. A Windows
 job must actually exercise both Junction tests. OpenSSL CLI must be version 3+.
@@ -13,13 +13,13 @@ import re
 import shutil
 import sqlite3
 import ssl
-import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
 
 from package_source import VERSION, PACKAGE_STEM, WORK_PACKAGE, REVIEW_STATUS
-MIN_TESTS=441
+from ci_diagnostics import run_logged, summarize_progress, test_timeout_seconds
+MIN_TESTS=447
 ROOT=Path(__file__).resolve().parents[1]
 REQUIRED_JUNCTION=('test_H12_real_windows_junction_rejected','test_windows_fault_junction_reserved')
 
@@ -32,9 +32,9 @@ def main():
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
-    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-04','revision':'FAILURE_ROLLBACK','at':datetime.now(timezone.utc).isoformat(),
+    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-04','revision':'FAILURE_ROLLBACK_FIX01','at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
-            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-04 development verification only; four matrix jobs and independent review are required. This is not publication approval.']}
+            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-04 FIX01 development verification only; four matrix jobs and independent review are required. This is not publication approval.']}
     errors=[]
     # Timestamp-based pyc caches can survive an overlay extraction of a
     # reproducible ZIP when both mtime and source length match. A fresh cache
@@ -45,32 +45,35 @@ def main():
     # Writes are safe inside the fresh private cache and avoid repeated imports.
     env.pop('PYTHONDONTWRITEBYTECODE', None)
     env['PYTHONUTF8']='1'
+    progress_path=out/'test-progress.txt'
+    progress_path.unlink(missing_ok=True)
+    env['X509LAB_CI_TEST_PROGRESS']=str(progress_path)
     env['X509LAB_TEST_REQUIRE_REAL_SYMLINKS']='1' if args.require_real_symlinks else '0'
     result['checks']['bytecode']={'mode':'fresh_isolated_prefix','encoding':'UTF-8'}
     result['require_real_symlinks']=args.require_real_symlinks
     def record(name,cmd,timeout):
         path=out/(name+'.txt')
-        with path.open('wb') as stream:
-            try:
-                p=subprocess.run(cmd,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT,timeout=timeout)
-                rc=p.returncode
-            except subprocess.TimeoutExpired:
-                rc=124
-                stream.write(b'\nCommand timed out; no success inferred.\n')
+        evidence=run_logged(cmd,cwd=ROOT,env=env,path=path,timeout=timeout)
         log=path.read_text(encoding='utf-8',errors='replace');print(log,end='',flush=True)
-        result['checks'][name]={'exit_code':rc}
-        return rc,log
+        result['checks'][name]=evidence
+        return evidence['exit_code'],log
     try:
         executable=shutil.which('openssl')
         if executable is None:raise RuntimeError('OpenSSL CLI unavailable')
         rc,version=record('openssl',[executable,'version'],20)
         if rc!=0 or re.match(r'OpenSSL\s+([3-9]|[1-9]\d+)\.',version) is None:raise RuntimeError('OpenSSL CLI version 3 or newer required')
         result['openssl_cli']=version.strip()
-        rc,log=record('tests',[sys.executable,'-u','run_tests.py'],600)
+        rc,log=record('tests',[sys.executable,'-u','run_tests.py'],test_timeout_seconds(os.name))
         ran=re.search(r'^Ran (\d+) tests? in ([\d.]+)s',log,re.M)
         skips=re.findall(r'^(\S+) \([^\n]*\) \.\.\. skipped ',log,re.M)
         result['tests']={'total':int(ran[1]) if ran else None,'seconds':float(ran[2]) if ran else None,'skipped':skips}
+        progress=summarize_progress(progress_path)
+        result['test_progress']=progress
+        if result['checks']['tests']['timed_out']:
+            errors.append('Regression suite timed out; incomplete tests and evidence are not accepted')
         if rc or not ran or int(ran[1])<MIN_TESTS:errors.append('Regression tests failed or expected suite missing')
+        if not (progress['valid'] and ran and progress['started']==progress['finished']==int(ran[1]) and progress['in_flight'] is None):
+            errors.append('Test progress incomplete or invalid')
         # Fallback is a real directory junction exercising the same guard, not
         # evidence that a file symlink was exercised. Report each variant.
         variants=re.findall(r'^WS05 LINK TEST: (\S+) mode=(file_symlink|directory_junction)$',log,re.M)
@@ -106,7 +109,7 @@ def main():
                             receipt['archive']!=PACKAGE_STEM+'_SOURCE.zip' or
                             receipt.get('work_package')!=WORK_PACKAGE or
                             receipt.get('review_status')!=REVIEW_STATUS):
-                            errors.append('Wrong WS-04 development build metadata')
+                            errors.append('Wrong WS-04 FIX01 development build metadata')
                         import hashlib
                         if hashlib.sha256((ROOT/'MANIFEST.sha256').read_bytes()).hexdigest()!=receipt['manifest_sha256']:
                             errors.append('Committed source manifest differs from generated manifest')

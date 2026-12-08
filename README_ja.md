@@ -6,7 +6,7 @@
 
 > **試験専用（TEST ONLY）**。本番CAや一般的なRFC 5280完全検証器、実機の自動更新・復旧制御器ではありません。ラボCAをシステム信頼ストアへ登録せず、実運用の鍵や証明書を持ち込まず、インターネットに公開しないでください。異常生成は既定で無効です。
 
-> 開発ビルド：WS-04は永続化された模擬Leaf適用、fresh PoP、fencing、結果照合、条件付きrollback、障害注入を追加。信頼済み内部Python契約に限定し、HTTP/CLIはreadinessのみ。実機への適用・公開Lifecycle操作APIは未実装。[WS-04詳細](docs/V040_WS04_ja.md)。
+> 開発ビルド：WS-04 FIX01でCIのタイムアウトと試験診断を改善（ランタイム変更なし）。WS-04は永続化された模擬Leaf適用、fresh PoP、fencing、結果照合、条件付きrollback、障害注入を追加。信頼済み内部Python契約に限定し、HTTP/CLIはreadinessのみ。実機への適用・公開Lifecycle操作APIは未実装。[WS-04詳細](docs/V040_WS04_ja.md)。
 
 ## 主な機能
 
@@ -21,7 +21,7 @@
 
 ## インストール・起動
 
-新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS04_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
+新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS04_FIX01_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
 Windows PowerShellでリポジトリ直下から実行します。
 

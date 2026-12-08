@@ -141,12 +141,14 @@ class ReleaseTests(unittest.TestCase):
             directory.mkdir()
             shutil.copyfile(generated / matrix.ARCHIVE, directory / matrix.ARCHIVE)
             shutil.copyfile(generated / matrix.RECEIPT, directory / matrix.RECEIPT)
-            r = {'work_package': 'WS-04', 'revision': 'FAILURE_ROLLBACK', 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
+            r = {'work_package': 'WS-04', 'revision': 'FAILURE_ROLLBACK_FIX01', 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
                  'python': py + '.1', 'platform': 'Windows-11' if os.startswith('windows') else 'Linux-test',
                  'tests': {'total': matrix.MIN_TESTS, 'skipped': [] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},
                  'link_checks': dict.fromkeys(matrix.LINKS, 'file_symlink'),
                  'checks': {k: {'exit_code': 0} for k in ('openssl', 'tests', 'package', 'archive-validation')},
                  'archive_identity': identity.copy()}
+            r['checks']['tests'].update(timed_out=False, timeout_seconds=1200 if os.startswith('windows') else 600)
+            r['test_progress'] = {'valid': True, 'started': matrix.MIN_TESTS, 'finished': matrix.MIN_TESTS, 'in_flight': None}
             path = directory / 'integration-ci.json'
             path.write_text(json.dumps(r), encoding='utf-8')
         return path, r
@@ -156,16 +158,28 @@ class ReleaseTests(unittest.TestCase):
             base = Path(d)
             path, r = self._matrix_fixture(base)
             self.assertEqual(matrix.check(base)['jobs'], 4)
-            for revision in ('RC1', 'RC2', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL'):
+            for revision in ('RC1', 'RC2', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK'):
                 r['revision'] = revision
                 path.write_text(json.dumps(r), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, 'Invalid job evidence'):
                     matrix.check(base)
-            r['revision'] = 'FAILURE_ROLLBACK'; r['tests']['total'] = matrix.MIN_TESTS-1
+            r['revision'] = 'FAILURE_ROLLBACK_FIX01'; r['tests']['total'] = matrix.MIN_TESTS-1
             path.write_text(json.dumps(r), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'Test evidence incomplete'):
                 matrix.check(base)
             r['tests']['total'] = matrix.MIN_TESTS
+            for key, value in [('timed_out', True), ('timeout_seconds', 1)]:
+                original = r['checks']['tests'][key]
+                r['checks']['tests'][key] = value
+                path.write_text(json.dumps(r), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'progress or timeout'):
+                    matrix.check(base)
+                r['checks']['tests'][key] = original
+            r['test_progress']['finished'] -= 1
+            path.write_text(json.dumps(r), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'progress or timeout'):
+                matrix.check(base)
+            r['test_progress']['finished'] += 1
             r['archive_identity']['archive_sha256'] = 'c'*64
             path.write_text(json.dumps(r), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'mismatch'):
@@ -182,7 +196,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = pkg.package(Path(d))
             self.assertEqual(r['archive'], matrix.ARCHIVE)
-            self.assertEqual(r['work_package'], 'WS04')
+            self.assertEqual(r['work_package'], 'WS04_FIX01')
             self.assertEqual(r['review_status'], 'DEVELOPMENT_BUILD')
             self.assertEqual(r['usage'], 'TEST_ONLY')
             self.assertEqual(json.loads((Path(d) / matrix.RECEIPT).read_text(encoding='utf-8'))['archive_sha256'], r['archive_sha256'])
