@@ -89,9 +89,10 @@ class RecoveryEngine:
         r=c.execute('SELECT * FROM effect_steps WHERE op_id=? ORDER BY step DESC LIMIT 1',(op_id,)).fetchone()
         return dict(r) if r else None
 
-    def _read(self,lab,op_id):
+    def _read(self,lab,op_id,expected_op_revision=None):
         with self.store._transaction() as c:
             op=self.store._op(c,lab,op_id);t=Target(lab=lab,kind=op['kind'],logical=op['logical'])
+            require(expected_op_revision is None or op['revision']==expected_op_revision,'LC_CONFLICT','Operation revision conflict',409)
             return t,op,self.store._target(c,t),self._current_step(c,op_id)
 
     def _normal(self,t,ids,*,validate=(),clock=None):
@@ -116,10 +117,11 @@ class RecoveryEngine:
             message=canonical({'domain':'x509lab-lifecycle-sim-pop-v1','target':t.model_dump(),'object_id':object_id,
                                'fingerprint':component['fingerprint_sha256'],'op_id':op_id,'fence':fence,'nonce':secrets.token_hex(32)})
             key=None
-            if self.signer is None or t.kind=='issuer':
-                require(('leaf.key.pem' if t.kind=='leaf' else 'ca.key.pem') in files,'KEY_NOT_AVAILABLE','Simulated key not available',409)
+            key_name='leaf.key.pem' if t.kind=='leaf' else 'ca.key.pem'
+            if key_name in files or self.signer is None or t.kind=='issuer':
+                require(key_name in files,'KEY_NOT_AVAILABLE','Simulated key not available',409)
                 pw=self.normal.secrets.leaf if t.kind=='leaf' else self.normal.secrets.intermediate
-                key=pki.decode_key(files['leaf.key.pem' if t.kind=='leaf' else 'ca.key.pem'],pw,'leaf' if t.kind=='leaf' else 'intermediate')
+                key=pki.decode_key(files[key_name],pw,'leaf' if t.kind=='leaf' else 'intermediate')
         # Do not hold a Normal transaction across an external signer callback.
         sig=key.sign(message,ec.ECDSA(hashes.SHA256())) if key is not None else self.signer(t,object_id,message)
         if bad:sig=b'invalid'
@@ -169,9 +171,9 @@ class RecoveryEngine:
         op=self._event_state(c,t,op,'APPLYING' if mode=='APPLY' else 'ROLLING_BACK','EFFECT_INTENT',clock,snapshot_hash(snap))
         return self._current_step(c,op['op_id'])
 
-    def apply(self,lab,op_id,req,*,fault='NONE'):
+    def apply(self,lab,op_id,req,*,fault='NONE',expected_op_revision=None):
         require(type(req) is EffectRequest and fault in FAULTS,'INVALID_REQUEST','Expected effect request and known fault',422)
-        t,op,d,step=self._read(lab,op_id)
+        t,op,d,step=self._read(lab,op_id,expected_op_revision)
         require(t.kind=='leaf','INVALID_REQUEST','Only Leaf application supported',422)
         h=self._bind(req,op_id,'APPLY')
         if step:
@@ -256,17 +258,17 @@ class RecoveryEngine:
             # Never treat a failed dispatch/observation as evidence of no effect.
             return self._pending(t,step,'UNKNOWN','OUTCOME_UNKNOWN')
 
-    def reconcile(self,lab,op_id,*,fault='NONE'):
+    def reconcile(self,lab,op_id,*,fault='NONE',expected_op_revision=None):
         require(fault in FAULTS,'INVALID_REQUEST','Unknown fault',422)
-        t,op,_,step=self._read(lab,op_id)
+        t,op,_,step=self._read(lab,op_id,expected_op_revision)
         require(step is not None,'LC_CONFLICT','No effect intent to reconcile',409)
         require(t.kind=='leaf' or fault=='NONE','INVALID_REQUEST','Issuer selection is a local atomic operation',422)
         if op['state'] in TERMINAL:return self._view(op,step)
-        return self._reconcile(t,step,fault=fault)
+        return self._reconcile(t,step,fault=fault,expected_op_revision=expected_op_revision)
 
-    def _reconcile(self,t,step,*,fault='NONE'):
+    def _reconcile(self,t,step,*,fault='NONE',expected_op_revision=None):
+        _,op,d,current=self._read(t.lab,step['op_id'],expected_op_revision)
         if fault=='OBSERVE_UNAVAILABLE':return self._pending(t,step,'UNKNOWN','OUTCOME_UNKNOWN')
-        _,op,d,current=self._read(t.lab,step['op_id'])
         if op['state'] in TERMINAL:return self._view(op,current)
         require(step==current,'LC_CONFLICT','Effect changed',409)
         with self.store._transaction() as c:clock=evaluation(c,t.lab,op['clock_id'])
@@ -309,14 +311,14 @@ class RecoveryEngine:
             op=self._event_state(c,t,op,state,'EFFECT_CONFIRMED' if state!='FAILED' else 'OLD_CONFIRMED',clock,proof)
             return self._view(op,step)
 
-    def rollback_pending(self,lab,op_id,*,fault='NONE'):
+    def rollback_pending(self,lab,op_id,*,fault='NONE',expected_op_revision=None):
         """Second fenced step only after positively observing the candidate.
 
         The old applied identity is the only allowed rollback target here.
         No rollback when observation is absent, and never use an invalid old set.
         """
         require(fault in FAULTS,'INVALID_REQUEST','Unknown fault',422)
-        t,op,d,step=self._read(lab,op_id)
+        t,op,d,step=self._read(lab,op_id,expected_op_revision)
         require(t.kind=='leaf' and step and step['mode']=='APPLY' and op['state'] in ('UNKNOWN','RECOVERY_REQUIRED'),
                 'LC_CONFLICT','Pending application required',409)
         r=self.transport.observe(t,step)
@@ -333,14 +335,14 @@ class RecoveryEngine:
             step=self._start_step(c,t,op,d,r['object_id'],old,'ROLLBACK',snap,clock,digest(canonical({'op_id':op_id,'step':2})),2)
         return self._dispatch(t,step,fault)
 
-    def abandon_issuance(self,lab,op_id,*,quiesced=False):
+    def abandon_issuance(self,lab,op_id,*,quiesced=False,expected_op_revision=None):
         """Resolve a no-receipt issuance only with externally ensured quiescence.
 
         The administrator must stop all other lab writers and signers first.
         Never delete orphan files or issue another certificate in this method.
         """
         require(quiesced is True,'LC_CONFLICT','Explicit offline quiescence required',409)
-        t,op,d,step=self._read(lab,op_id)
+        t,op,d,step=self._read(lab,op_id,expected_op_revision)
         require(step is None and op['action']=='renew','LC_CONFLICT','Expected issuance without an apply intent',409)
         with self.store._transaction() as c:
             j=_dict(c.execute('SELECT * FROM renewal_jobs WHERE op_id=?',(op_id,)).fetchone())
@@ -374,7 +376,7 @@ class RecoveryEngine:
             c.execute("UPDATE deployments SET health='CONFIRMED',revision=revision+1 WHERE lab=? AND kind=? AND logical=?",t.key())
             return self._view(self._event_state(c,t,op,'FAILED','ABANDONED_NO_RECEIPT',clock,proof),None)
 
-    def discard_staged(self,lab,op_id,req):
+    def discard_staged(self,lab,op_id,req,*,expected_op_revision=None):
         """Explicit no-effect cancellation, preserving the issued certificate.
 
         Validate the old confirmed identity, not the unusable candidate's time
@@ -383,7 +385,7 @@ class RecoveryEngine:
         explicit administrator recovery with a fresh key can proceed.
         """
         require(type(req) is EffectRequest,'INVALID_REQUEST','Expected effect request',422)
-        t,op,d,step=self._read(lab,op_id)
+        t,op,d,step=self._read(lab,op_id,expected_op_revision)
         if op['state']=='FAILED' and op['reason']=='CANDIDATE_DISCARDED':return self._view(op,None)
         require(step is None and op['state']=='STAGED' and op['result_id']==d['candidate_id'] and d['revision']==req.expected_revision
                 and op['clock_id']==req.clock_id and d['health']=='CONFIRMED','LC_CONFLICT','Current staged operation without an effect required',409)

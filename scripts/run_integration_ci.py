@@ -1,4 +1,4 @@
-"""Run WS-04 FIX01's platform-local suite with explicit skip policy and source packaging.
+"""Run WS-05's platform-local suite with explicit skip policy and source packaging.
 
 This is a CI evidence producer, not an independent release approval. A Windows
 job must actually exercise both Junction tests. OpenSSL CLI must be version 3+.
@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 
 from package_source import VERSION, PACKAGE_STEM, WORK_PACKAGE, REVIEW_STATUS
 from ci_diagnostics import run_logged, summarize_progress, test_timeout_seconds
-MIN_TESTS=447
+MIN_TESTS=479
 ROOT=Path(__file__).resolve().parents[1]
 REQUIRED_JUNCTION=('test_H12_real_windows_junction_rejected','test_windows_fault_junction_reserved')
 
@@ -32,9 +32,9 @@ def main():
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
-    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-04','revision':'FAILURE_ROLLBACK_FIX01','at':datetime.now(timezone.utc).isoformat(),
+    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-05','revision':'SCENARIO_API','at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
-            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-04 FIX01 development verification only; four matrix jobs and independent review are required. This is not publication approval.']}
+            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-05 development verification only; four matrix jobs and independent review are required. This is not publication approval.']}
     errors=[]
     # Timestamp-based pyc caches can survive an overlay extraction of a
     # reproducible ZIP when both mtime and source length match. A fresh cache
@@ -109,7 +109,7 @@ def main():
                             receipt['archive']!=PACKAGE_STEM+'_SOURCE.zip' or
                             receipt.get('work_package')!=WORK_PACKAGE or
                             receipt.get('review_status')!=REVIEW_STATUS):
-                            errors.append('Wrong WS-04 FIX01 development build metadata')
+                            errors.append('Wrong WS-05 development build metadata')
                         import hashlib
                         if hashlib.sha256((ROOT/'MANIFEST.sha256').read_bytes()).hexdigest()!=receipt['manifest_sha256']:
                             errors.append('Committed source manifest differs from generated manifest')

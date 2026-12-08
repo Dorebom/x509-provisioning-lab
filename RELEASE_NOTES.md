@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.4.0.dev5 — WS-05 Scenario Lab & API (development)
+
+- Opt-in authenticated Lifecycle REST API and trusted local CLI using the same typed operation facade and durable idempotency journal. Read-only status, clocks, policies, explicit registration and selected issuer, issuance, simulated activation, reconciliation, rollback and operation events.
+- Immutable bounded scenarios, explicitly advanced runs, expected-versus-actual evidence, PASS/FAIL/UNKNOWN/NOT_RUN distinctions; no automatic redispatch after interruption. Simulated DUT evidence is not real hardware attestation.
+- Checked additive Lifecycle schema 1/2/3/4 to 5 migration; Normal 2 and Fault 1 unchanged. No arbitrary scripts, network destinations or credentials in recipes. Direct external CSR needs a trusted embedded signer for proof after issuance.
+- 32 added tests (479 cumulative); development build only. Four-environment CI and independent assessment remain required. [WS-05 guide](docs/V040_WS05_ja.md).
+
 ## v0.4.0.dev4 — WS-04 FIX01 (CI timeout & diagnostics)
 
 - Windows test subprocess budget increased from 600 to 1200 seconds; Linux remains 600 seconds. Matrix job timeout is 30 minutes.

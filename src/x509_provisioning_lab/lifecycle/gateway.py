@@ -118,12 +118,12 @@ class LifecycleGateway:
     def root_status(self,scope,lab,clock_id=None):
         return self._generation(scope,lab,object_lookup=True).root_status(lab,clock_id)
 
-    def renew(self,scope,target,req,idem):
+    def renew(self,scope,target,req,idem,*,expected_op_revision=None):
         """Trusted internal WS-03 interface; no new public mutation endpoint."""
         require(isinstance(target,Target),'INVALID_REQUEST','Expected Target',422)
         from .renewal import RenewalEngine, RecoveryRenewalRequest
         store=self._access(scope,target.lab,ca=target.kind=='issuer' or isinstance(req,RecoveryRenewalRequest))
-        return RenewalEngine(self.normal,store,scope.actor).renew(target,req,idem)
+        return RenewalEngine(self.normal,store,scope.actor).renew(target,req,idem,expected_op_revision=expected_op_revision)
 
     def _recovery(self,scope,lab,op_id=None,*,ca=False,signer=None):
         store=self._access(scope,lab,object_lookup=op_id is not None,ca=ca)
@@ -133,22 +133,22 @@ class LifecycleGateway:
         from .recovery import RecoveryEngine
         return RecoveryEngine(self.normal,store,scope.actor,signer=signer)
 
-    def apply(self,scope,lab,op_id,req,*,fault='NONE',signer=None):
-        return self._recovery(scope,lab,op_id,signer=signer).apply(lab,op_id,req,fault=fault)
+    def apply(self,scope,lab,op_id,req,*,fault='NONE',signer=None,expected_op_revision=None):
+        return self._recovery(scope,lab,op_id,signer=signer).apply(lab,op_id,req,fault=fault,expected_op_revision=expected_op_revision)
 
-    def reconcile_effect(self,scope,lab,op_id,*,fault='NONE',signer=None):
-        return self._recovery(scope,lab,op_id,signer=signer).reconcile(lab,op_id,fault=fault)
+    def reconcile_effect(self,scope,lab,op_id,*,fault='NONE',signer=None,expected_op_revision=None):
+        return self._recovery(scope,lab,op_id,signer=signer).reconcile(lab,op_id,fault=fault,expected_op_revision=expected_op_revision)
 
     def rollback(self,scope,target,req,idem,*,fault='NONE',signer=None):
         require(isinstance(target,Target),'INVALID_REQUEST','Expected Target',422)
         return self._recovery(scope,target.lab,ca=target.kind=='issuer',signer=signer).rollback(target,req,idem,fault=fault)
 
-    def rollback_pending(self,scope,lab,op_id,*,fault='NONE',signer=None):
-        return self._recovery(scope,lab,op_id,signer=signer).rollback_pending(lab,op_id,fault=fault)
+    def rollback_pending(self,scope,lab,op_id,*,fault='NONE',signer=None,expected_op_revision=None):
+        return self._recovery(scope,lab,op_id,signer=signer).rollback_pending(lab,op_id,fault=fault,expected_op_revision=expected_op_revision)
 
-    def abandon_issuance(self,scope,lab,op_id,*,quiesced=False,signer=None):
+    def abandon_issuance(self,scope,lab,op_id,*,quiesced=False,signer=None,expected_op_revision=None):
         # Operational recovery is administrator-only, with offline quiescence.
-        return self._recovery(scope,lab,op_id,ca=True,signer=signer).abandon_issuance(lab,op_id,quiesced=quiesced)
+        return self._recovery(scope,lab,op_id,ca=True,signer=signer).abandon_issuance(lab,op_id,quiesced=quiesced,expected_op_revision=expected_op_revision)
 
-    def discard_staged(self,scope,lab,op_id,req,*,signer=None):
-        return self._recovery(scope,lab,op_id,signer=signer).discard_staged(lab,op_id,req)
+    def discard_staged(self,scope,lab,op_id,req,*,signer=None,expected_op_revision=None):
+        return self._recovery(scope,lab,op_id,signer=signer).discard_staged(lab,op_id,req,expected_op_revision=expected_op_revision)

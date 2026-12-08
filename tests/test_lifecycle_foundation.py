@@ -80,12 +80,12 @@ class Foundation(unittest.TestCase):
         other=LifecycleScope('other',labs=frozenset({'other'}),lifecycle_access=True)
         self.assert_code('NOT_FOUND',g.operation,other,'lab',o['op_id']);self.assert_code('NOT_FOUND',g.operation,other,'other',o['op_id'])
         self.assert_code('NOT_FOUND',g.get_target,other,self.target)
-    def test_no_mutation_routes(self):
+    def test_mutation_routes_require_request_and_key(self):
         with self.client() as c:
-            self.assertEqual(c.post('/api/v1/lifecycle/labs/lab/targets/leaf/dut/renewals',headers=headers(ADMIN),json={}).status_code,404)
-            self.assertFalse(c.get(PATH,headers=headers(ADMIN)).json()['execution_available'])
+            self.assertEqual(c.post('/api/v1/lifecycle/labs/lab/targets/leaf/dut/renewals',headers=headers(ADMIN),json={}).status_code,422)
+            self.assertTrue(c.get(PATH,headers=headers(ADMIN)).json()['execution_available'])
     def test_schema_and_no_normal_change(self):
-        n=self.normal.store.db.read_bytes();s=self.store();self.assertEqual(s.check_integrity()['schema'],4);self.assertEqual(n,self.normal.store.db.read_bytes());self.assertFalse((self.artifacts/'fault-repository').exists())
+        n=self.normal.store.db.read_bytes();s=self.store();self.assertEqual(s.check_integrity()['schema'],5);self.assertEqual(n,self.normal.store.db.read_bytes());self.assertFalse((self.artifacts/'fault-repository').exists())
         with s._connect() as c:
             self.assertEqual(c.execute('PRAGMA foreign_keys').fetchone()[0],1);self.assertEqual(c.execute('PRAGMA synchronous').fetchone()[0],2);self.assertEqual(c.execute('PRAGMA busy_timeout').fetchone()[0],30000)
     def test_target_not_registered_or_confirmed(self):

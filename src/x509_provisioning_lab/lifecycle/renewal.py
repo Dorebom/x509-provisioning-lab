@@ -224,9 +224,10 @@ class RenewalEngine:
             self.manager._issuer_available(c,it)
         return d
 
-    def _claim(self,target,op_id,plan):
+    def _claim(self,target,op_id,plan,expected_op_revision=None):
         with self.store._transaction(write=True) as c:
             op=self.store._op(c,target.lab,op_id);job=_dict(c.execute('SELECT * FROM renewal_jobs WHERE op_id=?',(op_id,)).fetchone())
+            require(expected_op_revision is None or op['revision']==expected_op_revision,'LC_CONFLICT','Operation revision conflict',409)
             if job['phase']!='READY':return False,op,job
             require(op['state'] in ('REQUESTING','RETRY_WAIT'),'LC_CONFLICT','Renewal is not dispatchable',409)
             if job['retry_at'] and pki.now()<parse_utc(job['retry_at']):return False,op,job
@@ -276,25 +277,27 @@ class RenewalEngine:
             self.store._event(c,target,self.actor,state,reason,op_id=op_id,from_state=op['state'],evaluation_at=plan['clock']['evaluation_at'],evidence=evidence)
             return self._view(self.store._op(c,target.lab,op_id),_dict(c.execute('SELECT * FROM renewal_jobs WHERE op_id=?',(op_id,)).fetchone()))
 
-    def renew(self,target,req,idem):
+    def renew(self,target,req,idem,*,expected_op_revision=None):
         require(isinstance(target,Target) and isinstance(req,RenewalRequest),'INVALID_REQUEST','Expected typed renewal request',422)
         # Freeze mutable nested Normal model; hash binds the exact CSR submission
         # but its text, passphrases, and tokens are never stored in Lifecycle.
         req=type(req).model_validate(req.model_dump())
         request_hash=digest(canonical({'target':target.model_dump(),'request':req.model_dump(mode='json')}))
         with self.store._transaction() as c:old=self._existing(c,target,idem,request_hash)
+        require(expected_op_revision is None or old is not None,'LC_CONFLICT','Existing operation required for step',409)
         if old is None:
             try:old=self._prepare(target,req,idem,request_hash)
             except LabError:
                 with self.store._transaction() as c:old=self._existing(c,target,idem,request_hash)
                 if old is None:raise
         op,job=old
+        require(expected_op_revision is None or op['revision']==expected_op_revision,'LC_CONFLICT','Operation revision conflict',409)
         plan=json.loads(job['plan']);op_id=op['op_id']
         if job['phase']=='DONE':
             if op['result_id'] is not None:
                 require(self.adapter.issue(op,plan,req,replay_only=True)==op['result_id'], 'LC_RECONCILE_REQUIRED','Committed Normal receipt missing or mismatched',409)
             return self._view(op,job)
-        claimed,op,job=self._claim(target,op_id,plan)
+        claimed,op,job=self._claim(target,op_id,plan,expected_op_revision)
         if not claimed and job['phase'] in ('READY','DONE'):return self._view(op,job)
         try:
             rid=self.adapter.issue(op,plan,req,replay_only=not claimed)

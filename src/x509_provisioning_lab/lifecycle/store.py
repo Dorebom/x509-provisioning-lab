@@ -98,7 +98,8 @@ EFFECT_DDL = (
     "CREATE TRIGGER effect_steps_no_delete BEFORE DELETE ON effect_steps BEGIN SELECT RAISE(ABORT,'immutable effect intent'); END",
     "CREATE TRIGGER simulated_devices_no_delete BEFORE DELETE ON simulated_devices BEGIN SELECT RAISE(ABORT,'preserve simulated device'); END",
 )
-DDL = LEGACY_DDL + ADDITIONAL_DDL + RENEWAL_DDL + EFFECT_DDL
+from .scenario_schema import DDL as SCENARIO_DDL
+DDL = LEGACY_DDL + ADDITIONAL_DDL + RENEWAL_DDL + EFFECT_DDL + SCENARIO_DDL
 
 def _schema(c):
     return {tuple(row) for row in c.execute("SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL")}
@@ -112,6 +113,8 @@ with closing(sqlite3.connect(':memory:')) as _reference:
     for _sql in RENEWAL_DDL: _reference.execute(_sql)
     EXPECTED_WS03_SCHEMA = _schema(_reference)
     for _sql in EFFECT_DDL: _reference.execute(_sql)
+    EXPECTED_WS04_SCHEMA = _schema(_reference)
+    for _sql in SCENARIO_DDL: _reference.execute(_sql)
     EXPECTED_SCHEMA = _schema(_reference)
 
 @dataclass(frozen=True)
@@ -176,18 +179,20 @@ class LifecycleStore:
             c.execute('BEGIN IMMEDIATE')
             try:
                 version=c.execute('PRAGMA user_version').fetchone()[0]
-                if version in (1,2,3):
-                    require(_schema(c)=={1:EXPECTED_LEGACY_SCHEMA,2:EXPECTED_WS02_SCHEMA,3:EXPECTED_WS03_SCHEMA}[version],'LC_NOT_READY','Unknown legacy lifecycle schema',503)
-                    self._check_journal(c,legacy=version==1,ws02=version<3,ws04=False)
+                if version in (1,2,3,4):
+                    require(_schema(c)=={1:EXPECTED_LEGACY_SCHEMA,2:EXPECTED_WS02_SCHEMA,3:EXPECTED_WS03_SCHEMA,4:EXPECTED_WS04_SCHEMA}[version],'LC_NOT_READY','Unknown legacy lifecycle schema',503)
+                    self._check_journal(c,legacy=version==1,ws02=version<3,ws04=version>=4,ws05=False)
                     if version==1:
                         for sql in ADDITIONAL_DDL:c.execute(sql)
                     if version<3:
                         for sql in RENEWAL_DDL:c.execute(sql)
-                    for sql in EFFECT_DDL:c.execute(sql)
+                    if version<4:
+                        for sql in EFFECT_DDL:c.execute(sql)
                     # Only the currently confirmed pointer is conservatively imported;
                     # legacy historical receipt data does not prove past device application.
-                    c.execute("""INSERT INTO confirmed_history SELECT d.lab,d.kind,d.logical,d.confirmed_id,d.observed_fp,s.observation_mode
+                    if version<4:c.execute("""INSERT INTO confirmed_history SELECT d.lab,d.kind,d.logical,d.confirmed_id,d.observed_fp,s.observation_mode
                         FROM deployments d JOIN generation_snapshots s USING(lab,kind,logical) WHERE d.confirmed_id IS NOT NULL""")
+                    for sql in SCENARIO_DDL:c.execute(sql)
                     c.execute(f'PRAGMA user_version={SCHEMA}')
                     self._check_journal(c,legacy=False)
                 else:
@@ -239,9 +244,9 @@ class LifecycleStore:
     def check_integrity(self):
         with self._transaction(write=True) as c:
             self._check_journal(c,legacy=False)
-        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS04','execution_available':False}
+        return {'status':'OK','schema':SCHEMA,'test_only':True,'stage':'WS05','execution_available':True}
 
-    def _check_journal(self,c,*,legacy,ws02=False,ws04=True):
+    def _check_journal(self,c,*,legacy,ws02=False,ws04=True,ws05=True):
         require([r[0] for r in c.execute('PRAGMA quick_check')]==['ok'] and not c.execute('PRAGMA foreign_key_check').fetchone(),
                 'LC_NOT_READY','Lifecycle SQLite integrity failure',503)
         # WS-01 never assigns an applied certificate or issues one. Validate
@@ -309,6 +314,9 @@ class LifecycleStore:
             require(not c.execute("""SELECT 1 FROM simulated_devices s JOIN deployments d USING(lab,kind,logical)
                 WHERE s.fence>d.fence OR (d.health='CONFIRMED' AND s.object_id<>d.confirmed_id)
                 OR (s.fence>0 AND NOT EXISTS(SELECT 1 FROM effect_steps e JOIN operations o USING(op_id) WHERE e.op_id=s.op_id AND e.fence=s.fence AND o.lab=s.lab AND o.kind=s.kind AND o.logical=s.logical AND s.object_id IN (e.from_id,e.to_id)))""").fetchone(),'LC_NOT_READY','Invalid simulated device journal',503)
+        if ws05:
+            from .scenario import check_journal
+            check_journal(c)
         require(not c.execute("SELECT 1 FROM events e JOIN operations o ON e.op_id=o.op_id WHERE e.lab<>o.lab OR e.kind<>o.kind OR e.logical<>o.logical").fetchone(),
                 'LC_NOT_READY','Event target mismatch',503)
         require(not c.execute("SELECT 1 FROM idempotency i JOIN operations o ON i.op_id=o.op_id WHERE i.lab<>o.lab OR i.actor<>o.normal_actor OR i.action<>o.action").fetchone(),

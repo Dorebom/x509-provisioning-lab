@@ -75,7 +75,7 @@ class RenewalTests(unittest.TestCase):
         t=t or self.t;old=old or self.lid;s=self.g.status(self.user,t)
         self.assertEqual(o['state'],'STAGED',o);self.assertFalse(o['deployment_applied'])
         self.assertEqual(s['confirmed_id'],old);self.assertEqual(s['desired_id'],old);self.assertEqual(s['candidate_id'],o['result_id'])
-        self.assertEqual(s['latest_issued_id'],o['result_id']);self.assertFalse(s['reconciliation_required']);self.assertEqual(self.g.readiness(self.user,'lab')['schema'],4)
+        self.assertEqual(s['latest_issued_id'],o['result_id']);self.assertFalse(s['reconciliation_required']);self.assertEqual(self.g.readiness(self.user,'lab')['schema'],5)
         return o['result_id']
 
     def test_leaf_reuse_and_peer_unchanged(self):
@@ -323,7 +323,7 @@ g.renew(scope,Target(lab='lab',kind='leaf',logical='dut'),RenewalRequest.model_v
         with closing(sqlite3.connect(db)) as c,c:
             p=json.loads(c.execute('SELECT plan FROM renewal_jobs WHERE op_id=?',(o['op_id'],)).fetchone()[0]);self.assertNotIn('csr_pem',p);self.assertNotIn('renewal',p)
             with self.assertRaises(sqlite3.IntegrityError):c.execute('UPDATE renewal_jobs SET plan=? WHERE op_id=?',('{}',o['op_id']))
-        self.assertEqual(self.g.readiness(self.user,'lab')['schema'],4)
+        self.assertEqual(self.g.readiness(self.user,'lab')['schema'],5)
 
 
 class RenewalMigrationTests(unittest.TestCase):
@@ -333,7 +333,7 @@ class RenewalMigrationTests(unittest.TestCase):
             for sql in LEGACY_DDL+ADDITIONAL_DDL:c.execute(sql)
             c.execute('PRAGMA user_version=2')
     def test_schema2_upgrade(self):
-        s=LifecycleStore(self.art);self.assertEqual(s.check_integrity()['schema'],4)
+        s=LifecycleStore(self.art);self.assertEqual(s.check_integrity()['schema'],5)
         with s._connect() as c:self.assertEqual(c.execute('SELECT count(*) FROM renewal_jobs').fetchone()[0],0)
     def test_invalid_schema2_not_migrated(self):
         with closing(sqlite3.connect(self.db)) as c,c:c.execute('DROP TRIGGER clock_events_no_update')

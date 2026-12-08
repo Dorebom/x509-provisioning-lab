@@ -44,7 +44,7 @@ class RecoveryTests(unittest.TestCase):
         t=t or self.t;who=who or self.user;s=self.g.status(who,t,clock)
         return RollbackRequest(object_id=obj or self.lid,expected_revision=s['revision'],expected_snapshot=s['observed_snapshot_sha256'],clock_id=clock)
     def state(self,t=None):return self.g.status(self.user,t or self.t)
-    def ready(self):self.assertEqual(self.g.readiness(self.user,'lab')['schema'],4)
+    def ready(self):self.assertEqual(self.g.readiness(self.user,'lab')['schema'],5)
     def applied(self,**kw):
         o=self.renew(self.req(**kw));r=self.apply(o);self.assertEqual(r['state'],'SUCCEEDED',r);self.ready();return o
     def restart(self):self.g=LifecycleGateway(self.normal,enabled=True)
@@ -181,7 +181,7 @@ class RecoveryMigrationTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as c,c:
             for sql in LEGACY_DDL+ADDITIONAL_DDL+RENEWAL_DDL:c.execute(sql)
             c.execute('PRAGMA user_version=3')
-    def test_schema3_upgrade(self):self.assertEqual(LifecycleStore(self.art).check_integrity()['schema'],4)
+    def test_schema3_upgrade(self):self.assertEqual(LifecycleStore(self.art).check_integrity()['schema'],5)
     def test_unknown_schema3_rejected(self):
         with closing(sqlite3.connect(self.db)) as c,c:c.execute('DROP TRIGGER renewal_plan_immutable')
         from x509_provisioning_lab.v2.errors import LabError

@@ -56,7 +56,7 @@ class Access:
                 if hmac.compare_digest(expected,digest):return principal
         raise LabError('UNAUTHORIZED','Valid bearer token required',401)
 
-def create_app(service:Service,access:Access,*,fault_mode=False,fault_limits=None,lifecycle_mode=False,lifecycle_limits=None):
+def create_app(service:Service,access:Access,*,fault_mode=False,fault_limits=None,lifecycle_mode=False,lifecycle_limits=None,lifecycle_signer=None):
     app=FastAPI(title='X.509 Provisioning Lab — TEST ONLY',version=VERSION,description='Disposable local PKI laboratory; not a production CA.')
     bearer=HTTPBearer(auto_error=False)
     def auth(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
@@ -142,9 +142,7 @@ def create_app(service:Service,access:Access,*,fault_mode=False,fault_limits=Non
     from ..fault.api import router as fault_router
     app.include_router(fault_router(service,access,auth,enabled=fault_mode,limits=fault_limits))
     from ..lifecycle.gateway import LifecycleGateway
-    from ..lifecycle.scope import scope_for as lifecycle_scope
+    from ..lifecycle.api import router as lifecycle_router
     lifecycle = LifecycleGateway(service,enabled=lifecycle_mode,limits=lifecycle_limits)
-    @app.get('/api/v1/lifecycle/labs/{lab}/ready')
-    def lifecycle_ready(lab:str,p:Actor):
-        return lifecycle.readiness(lifecycle_scope(p),lab)
+    app.include_router(lifecycle_router(lifecycle,access,auth,signer=lifecycle_signer))
     return app

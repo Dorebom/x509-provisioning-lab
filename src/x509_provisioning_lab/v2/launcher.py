@@ -41,9 +41,8 @@ def main(argv=None):
     from ..fault.scope import fault_enabled
     add_commands(sub)
     from ..lifecycle.scope import lifecycle_enabled, LifecycleScope
-    lc=sub.add_parser('lifecycle',help='Opt-in Lifecycle renewal engine (WS-03)')
-    lc_sub=lc.add_subparsers(dest='lifecycle_command',required=True)
-    lc_ready=lc_sub.add_parser('ready');lc_ready.add_argument('--lab',required=True)
+    from ..lifecycle.cli import add_commands as add_lifecycle_commands
+    add_lifecycle_commands(sub)
     s=sub.add_parser('serve',help='Run authenticated REST API');s.add_argument('--host',default='127.0.0.1');s.add_argument('--port',type=int,default=8000);s.add_argument('--allow-lan',action='store_true');s.add_argument('--tls-cert',type=Path);s.add_argument('--tls-key',type=Path)
     a=p.parse_args(argv)
     try:
@@ -62,7 +61,8 @@ def main(argv=None):
             from ..lifecycle.gateway import LifecycleGateway
             enabled=lifecycle_enabled(os.environ.get('X509LAB_ENABLE_LIFECYCLE'))
             require(enabled,'LC_DISABLED','Lifecycle mode is disabled',403)
-            data=LifecycleGateway(Service(repository(),Secrets.from_env()),enabled=enabled).readiness(LifecycleScope('local',admin=True),a.lab)
+            from ..lifecycle.cli import execute as execute_lifecycle
+            data=execute_lifecycle(a,LifecycleGateway(Service(repository(),Secrets.from_env()),enabled=enabled))
             print(json.dumps({'status':'PASS','test_only':True,'result':data}));return 0
         if a.command in FAULT_COMMANDS:
             require(fault_enabled(os.environ.get('X509LAB_ENABLE_FAULTS')),'FAULT_MODE_DISABLED','Fault mode is disabled',403)

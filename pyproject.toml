@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "x509-provisioning-lab"
-version = "0.4.0.dev4"
+version = "0.4.0.dev5"
 description = "Local multi-CA X.509 provisioning and certificate issuance API for device labs"
 readme = "README.md"
 requires-python = ">=3.11"

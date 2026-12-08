@@ -156,6 +156,8 @@ class GenerationManager:
         c.execute('INSERT INTO generation_snapshots VALUES(?,?,?,?,?,?) ON CONFLICT(lab,kind,logical) DO UPDATE SET latest_id=excluded.latest_id,snapshot_hash=excluded.snapshot_hash,observation_mode=excluded.observation_mode',
                   (*target.key(),snap['latest_id'],h,mode))
         c.execute('INSERT OR IGNORE INTO confirmed_history VALUES(?,?,?,?,?,?)',(*target.key(),active,fp,proof or mode))
+        if target.kind=='leaf' and reason=='REGISTERED':
+            c.execute('INSERT INTO simulated_devices VALUES(?,?,?,?,0,NULL)',(*target.key(),active))
         self.store._event(c,target,self.actor,'CONFIRMED',reason,from_state=old['health'],evaluation_at=clock['evaluation_at'],evidence=h)
         return {**self.store._target(c,target),'latest_issued_id':snap['latest_id'],'snapshot_sha256':h,'observation_mode':mode,
                 'proof_of_possession':'NOT_PERFORMED','evaluation_at':clock['evaluation_at']}
