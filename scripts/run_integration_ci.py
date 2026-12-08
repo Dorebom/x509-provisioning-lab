@@ -19,7 +19,7 @@ import tempfile
 from datetime import datetime, timezone
 
 from package_source import VERSION, PACKAGE_STEM, WORK_PACKAGE, REVIEW_STATUS
-MIN_TESTS=320
+MIN_TESTS=321
 ROOT=Path(__file__).resolve().parents[1]
 REQUIRED_JUNCTION=('test_H12_real_windows_junction_rejected','test_windows_fault_junction_reserved')
 
@@ -32,7 +32,7 @@ def main():
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
-    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-01','revision':'FOUNDATION','at':datetime.now(timezone.utc).isoformat(),
+    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-01','revision':'FOUNDATION_FIX01','at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
             'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-01 development verification only; four matrix jobs and independent review are required. This is not publication approval.']}
     errors=[]

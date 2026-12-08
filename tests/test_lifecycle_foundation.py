@@ -1,5 +1,6 @@
 """WS-01 contracts. No real certificate installation or renewal is simulated here."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import hashlib
 import os
 from pathlib import Path
@@ -146,8 +147,43 @@ class Foundation(unittest.TestCase):
         self.assertEqual(self.db.read_bytes(),before)
     def test_unexpected_member_and_schema(self):
         self.store();(self.base/'orphan').write_bytes(b'orphan');self.assert_code('LC_NOT_READY',self.store);(self.base/'orphan').unlink()
-        with sqlite3.connect(self.db) as c:c.execute('DROP TRIGGER events_no_update')
+        # Connection.__exit__ commits/rolls back but does not close the handle.
+        # Keep the transaction scope inside the explicit connection lifetime.
+        with closing(sqlite3.connect(self.db)) as c, c:
+            c.execute('DROP TRIGGER events_no_update')
+        with self.assertRaises(sqlite3.ProgrammingError):
+            c.execute('SELECT 1')
         self.assert_code('LC_NOT_READY',self.store)
+        # Linux permits unlink of an open DB; Windows does not. Keep the
+        # closed-connection assertion above as a portable regression check.
+        self.db.unlink()
+        self.assertFalse(self.db.exists())
+    def test_connections_closed_on_success_and_schema_rejection(self):
+        # Retain strong references so garbage collection cannot mask a leak.
+        connections=[]
+        connect=sqlite3.connect
+        def tracked_connect(*args,**kwargs):
+            connection=connect(*args,**kwargs)
+            self.addCleanup(connection.close)
+            connections.append(connection)
+            return connection
+        with patch('x509_provisioning_lab.lifecycle.store.sqlite3.connect',side_effect=tracked_connect):
+            s=self.store()
+            s.create_target(self.target,'operator')
+            s.check_integrity()
+            self.assertGreaterEqual(len(connections),3)
+            for c in connections:
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    c.execute('SELECT 1')
+            with closing(connect(self.db)) as c, c:
+                c.execute('DROP TRIGGER events_no_update')
+            before=len(connections)
+            self.assert_code('LC_NOT_READY',self.store)
+            self.assertEqual(len(connections),before+1)
+            with self.assertRaises(sqlite3.ProgrammingError):
+                connections[-1].execute('SELECT 1')
+        self.db.unlink()
+        self.assertFalse(self.db.exists())
     def test_link_and_hardlink(self):
         self.store()
         with redirected_file(self.db,self.artifacts,'test_lifecycle_real_link'):

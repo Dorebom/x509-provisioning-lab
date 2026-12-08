@@ -31,7 +31,7 @@ flowchart LR
 
 ## Install and run
 
-Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.4.0_WS01_SOURCE.zip` from a reviewed development build. GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
+Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.4.0_WS01_FIX01_SOURCE.zip` from a reviewed development build. GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
 
 Windows PowerShell, from the repository root:
 

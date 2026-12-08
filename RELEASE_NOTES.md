@@ -1,5 +1,11 @@
 # Release notes
 
+## v0.4.0.dev1 — WS-01 FIX01 (development)
+
+- Fix Windows test fixture SQLite connection lifetime; transaction context alone does not close the database handle.
+- Add deterministic connection-closure assertions and a retained-reference regression test for normal access and schema rejection (321 cumulative tests).
+- Keep all runtime code and database schemas unchanged. Require FIX01 evidence in the existing four-environment gate.
+
 ## v0.4.0.dev1 — WS-01 Lifecycle Foundation (development)
 
 - Independent lifecycle metadata database (schema 1), explicit opt-in, strict scoped authorization, transactional intent and append-only journal.

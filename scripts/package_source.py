@@ -22,8 +22,8 @@ BASE = Path(__file__).resolve().parents[1]
 ROOT_NAME = "x509-provisioning-lab"
 VERSION = "0.4.0.dev1"
 TARGET_RELEASE = "0.4.0"
-WORK_PACKAGE = "WS01"
-PACKAGE_STEM = f"{ROOT_NAME}_v{TARGET_RELEASE}_WS01"
+WORK_PACKAGE = "WS01_FIX01"
+PACKAGE_STEM = f"{ROOT_NAME}_v{TARGET_RELEASE}_{WORK_PACKAGE}"
 # Build metadata is not independent approval; the same bytes are published only
 # after external gates pass. Do not rewrite a tested ZIP to mark it approved.
 REVIEW_STATUS = "DEVELOPMENT_BUILD"

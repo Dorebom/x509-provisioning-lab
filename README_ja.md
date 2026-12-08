@@ -20,7 +20,7 @@
 
 ## インストール・起動
 
-新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS01_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
+新規checkoutまたはレビュー済み開発ビルドの `x509-provisioning-lab_v0.4.0_WS01_FIX01_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
 Windows PowerShellでリポジトリ直下から実行します。
 
