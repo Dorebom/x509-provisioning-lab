@@ -2,11 +2,11 @@
 
 [English](README.md) · [リリースノート](RELEASE_NOTES.md) · [セキュリティ](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.4.0rc2 — Certificate Lifecycle Lab / WS-07 RC2**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
+**Version 0.4.0 — Certificate Lifecycle Lab / WS-07 Final**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
 
 > **試験専用（TEST ONLY）**。本番CAや一般的なRFC 5280完全検証器、実機の自動更新・復旧制御器ではありません。ラボCAをシステム信頼ストアへ登録せず、実運用の鍵や証明書を持ち込まず、インターネットに公開しないでください。異常生成とLifecycleは既定で無効です。
 
-> **リリース候補（正式公開前）**：RC1の独立観点レビューで検出した3件（共有鍵漏洩評価、疑似時計と適用の競合、シナリオ途中の外部変更）を修正。コミット照合・個別試験合否・受入対応表検査を維持。正式公開には新しい4環境CI・独立承認が必要です。[RC2公開ガイド](docs/V040_WS07_RC2_ja.md)・[Lifecycle操作ガイド](docs/V040_WS05_ja.md)。
+> **正式版形式・外部承認必須**：0.4.0はRC2の安全性修正を維持し、正式版の検証ゲートを整備しています。ReceiptやCI合格は公開承認ではありません。[正式版公開ガイド](docs/V040_FINAL_RELEASE_ja.md)・[Lifecycle操作ガイド](docs/V040_WS05_ja.md)。
 
 ## 主な機能
 
@@ -21,7 +21,7 @@
 
 ## インストール・起動
 
-新規checkoutまたは検証済み候補版の `x509-provisioning-lab_v0.4.0_RC2_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
+新規checkoutまたは承認済み正式版（または公開前の検証済みビルドと明示したもの）の `x509-provisioning-lab_v0.4.0_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
 Windows PowerShellでリポジトリ直下から実行します。
 
@@ -33,7 +33,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py run_tests.py
 ```
 
-バージョンは `0.4.0rc2` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
+バージョンは `0.4.0` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
 
 ### 正常発行
 
@@ -63,16 +63,22 @@ $env:X509LAB_ENABLE_FAULTS = '1'
 
 サーバまたはローカルCLIの環境に `X509LAB_ENABLE_LIFECYCLE=1` を設定します。RESTでは独立したLifecycle認可（`lifecycle_access`）を使用し、中間CA変更・復旧発行は管理者限定です。変更操作には `Idempotency-Key` が必要です。RESTの基点は `/api/v1/lifecycle/labs/{lab}`、CLIは `python run_x509lab_v2.py lifecycle --help` です。既存の試験用証明書で中間CAと模擬DUTを明示登録し、Scenarioを作成してRunを1ステップずつ進めます。期待した失敗・未実行・不一致・中断をレポートで区別します。任意スクリプト・外部URL・認証情報をRecipeに含めることはできません。外部CSRは直接更新で利用可能ですが、適用時は信頼済み組込みSignerが必要です（既定ランチャーでは供給しません）。[Lifecycle API・Scenario操作ガイド](docs/V040_WS05_ja.md)を参照してください。
 
+### 状態表示・シナリオの運用条件（必読）
+
+- `GET /api/v1/lifecycle/labs/{lab}/targets/{kind}/{logical}/device` の `health` は最後に保存された観測状態です。共有鍵が漏洩した後も `CONFIRMED` が残り得ます。現在の安全性は新規の対象Status取得（`GET .../targets/{kind}/{logical}` またはCLI `lifecycle status`）の `effective_health` で評価してください。いずれも実機の鍵所有や観測時点以降の安全を保証しません。
+- 専用の使い捨て試験Labを使用し、Runの開始前から終了まで同一Labに対する他のwriter（別API／CLI、発行・失効・CA選択・時計変更など）を停止してください。これは運用上の必須条件であり分散ロックによる強制ではありません。Normal DBの最終観測とLifecycle DBのレポート保存は別トランザクションです。最終観測直後の外部Normal変更が最終Stepでも履歴PASSに残る場合があります。後続操作では変更を検出して停止します。新規Statusで現在の安全性を確認し、差異がある場合は明示的に再照合してから新たなRunを開始してください。
+- Run/Stepの `PASS` は観測境界で期待結果と一致したこと（意図した異常を含む）を意味し、証明書適用成功・現在安全・実機試験合格を意味しません。過去Receiptの冪等再送も同様です。
+
 ## 配布ZIPの確認・作成
 
-検証済み候補版のSHA-256と取得したZIPを比較してから展開します。信頼済みcheckoutのスクリプトで検証・作成できます。
+信頼できる公開元のSHA-256と取得したZIPを比較してから展開します。信頼済みcheckoutのスクリプトで検証・作成できます。
 
 ```powershell
 & $py scripts/verify_archive.py PATH_TO_ZIP --canonical
 & $py scripts/package_source.py --out-dir ../release-output
 ```
 
-`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価の承認後に行います。[v0.4.0 RC2公開ガイド](docs/V040_WS07_RC2_ja.md)参照。RC2は正式版とは異なり、正式版への変更後は別の最終CIが必要です。
+`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価、責任者承認およびタグCIを経て実施します。[v0.4.0正式版公開ガイド](docs/V040_FINAL_RELEASE_ja.md)参照。RC2の証跡は最終ビルドの代替になりません。
 
 ## ドキュメント
 
@@ -83,7 +89,7 @@ $env:X509LAB_ENABLE_FAULTS = '1'
 | [異常系API／CLI](docs/V030_WS04_ja.md) | 24プロファイルの生成・検査・出力 |
 | [結合試験報告](docs/V030_WS05_ja.md) | ネイティブTLS、互換性、試験範囲 |
 | [RC2修正記録](docs/V030_WS06_RC2_ja.md) | ZIP厳格検証・回帰試験 |
-| [v0.4.0 RC2公開手順](docs/V040_WS07_RC2_ja.md) | 候補版、CI、証跡、独立レビュー |
+| [v0.4.0正式版公開手順](docs/V040_FINAL_RELEASE_ja.md) | 正式版形式、CI、証跡、独立レビュー |
 | [Lifecycle操作ガイド](docs/V040_WS05_ja.md) | 登録、更新、切戻し、シナリオ実行 |
 | [v0.3.0正式版公開手順（履歴）](docs/V030_FINAL_RELEASE_ja.md) | 旧版公開ゲート |
 | [旧CLI操作](docs/LEGACY_QUICKSTART_ja.md) | v0.1互換の直接発行 |

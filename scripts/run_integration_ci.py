@@ -1,4 +1,4 @@
-"""Run WS-07 RC2's platform-local suite with explicit skip policy and source packaging.
+"""Run WS-07 final's platform-local suite with explicit skip policy and source packaging.
 
 This is a CI evidence producer, not an independent release approval. A Windows
 job must actually exercise both Junction tests. OpenSSL CLI must be version 3+.
@@ -32,13 +32,14 @@ def main():
                         help='Require real file symlinks even on Windows (formal matrix gate)')
     parser.add_argument('--baseline-v030',type=Path,help='Offline extracted, pinned v0.3.0 source')
     parser.add_argument('--baseline-ws05',type=Path,help='Offline extracted, pinned WS-05 source')
+    parser.add_argument('--baseline-rc2',type=Path,help='Offline extracted, pinned RC2 source')
     parser.add_argument('--source-commit', help='Expected Git checkout SHA (required for official CI evidence)')
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
     result={'schema':'x509lab.integration-ci/v1','work_package':'WS-07','revision':REVISION,'at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
-            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-07 RC2 verification only; independent review and publication approval remain external.']}
+            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-07 final verification only; independent review and publication approval remain external.']}
     errors=[]
     # Timestamp-based pyc caches can survive an overlay extraction of a
     # reproducible ZIP when both mtime and source length match. A fresh cache
@@ -100,9 +101,9 @@ def main():
         if set(skips)!=allowed:errors.append('Unexpected skip set: '+str(skips))
         if not errors:
             result['test_inventory']=check_inventory(progress_path,int(ran[1]))
-            result['rc2_outcomes']=check_outcomes(progress_path,int(ran[1]),os.name=='nt')
+            result['final_outcomes']=check_outcomes(progress_path,int(ran[1]),os.name=='nt')
             cmd=[sys.executable,'scripts/check_lifecycle_compatibility.py']
-            for flag,path in (('--v030',args.baseline_v030),('--ws05',args.baseline_ws05)):
+            for flag,path in (('--v030',args.baseline_v030),('--ws05',args.baseline_ws05),('--rc2',args.baseline_rc2)):
                 if path is not None:cmd += [flag,str(path.resolve())]
             rc,compat=record('compatibility',cmd,300)
             if rc:errors.append('Actual historical compatibility evaluation failed')
@@ -123,7 +124,7 @@ def main():
                             receipt['archive']!=PACKAGE_STEM+'_SOURCE.zip' or
                             receipt.get('work_package')!=WORK_PACKAGE or
                             receipt.get('review_status')!=REVIEW_STATUS):
-                            errors.append('Wrong WS-07 RC2 build metadata')
+                            errors.append('Wrong WS-07 final build metadata')
                         import hashlib
                         if hashlib.sha256((ROOT/'MANIFEST.sha256').read_bytes()).hexdigest()!=receipt['manifest_sha256']:
                             errors.append('Committed source manifest differs from generated manifest')

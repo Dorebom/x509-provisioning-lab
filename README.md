@@ -2,11 +2,11 @@
 
 [日本語](README_ja.md) · [Release notes](RELEASE_NOTES.md) · [Security](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.4.0rc2 — Certificate Lifecycle Lab / WS-07 RC2.** A Python toolkit for local, disposable X.509 issuance, provisioning and negative certificate tests. Create a test root, independent issuing CAs, DUT and peer credentials, and controlled invalid certificate fixtures. Use authenticated REST APIs, Swagger UI or local CLI commands.
+**Version 0.4.0 — Certificate Lifecycle Lab / WS-07 Final.** A Python toolkit for local, disposable X.509 issuance, provisioning and negative certificate tests. Create a test root, independent issuing CAs, DUT and peer credentials, and controlled invalid certificate fixtures. Use authenticated REST APIs, Swagger UI or local CLI commands.
 
 > **TEST ONLY.** Not a production CA, a general RFC 5280 path validator, or a real-device lifecycle orchestrator. Never install lab roots in system-wide trust, use real credentials, or expose this service to the internet. Fault and Lifecycle operations are disabled by default.
 
-> **Release candidate (not final publication).** RC2 addresses the three RC1 assessment findings: lab-wide compromised-key evaluation, atomic simulated clock/effect checking, and scenario transition integrity. It retains the commit-bound CI evidence, per-test outcomes and acceptance-map validation. New matrix CI and external independent approval are required. See [RC2 release guide](docs/V040_WS07_RC2_ja.md) and [Lifecycle usage](docs/V040_WS05_ja.md).
+> **Final release format, external approval required.** Version 0.4.0 retains RC2's lifecycle safety fixes and adds final release evidence gates. The package receipt and CI are build evidence, not publication approval. See the [final release guide](docs/V040_FINAL_RELEASE_ja.md) and [Lifecycle usage](docs/V040_WS05_ja.md).
 
 ## What is available
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## Install and run
 
-Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.4.0_RC2_SOURCE.zip` from a verified candidate build. GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
+Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.4.0_SOURCE.zip` from an approved release (or its separately identified, validated pre-publication build). GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
 
 Windows PowerShell, from the repository root:
 
@@ -57,7 +57,7 @@ python3 -m venv .venv
 .venv/bin/python run_tests.py
 ```
 
-The runtime version is `0.4.0rc2`. Source execution is the recommended model; see the [legacy quick start](docs/LEGACY_QUICKSTART.md) for the direct-CA CLI.
+The runtime version is `0.4.0`. Source execution is the recommended model; see the [legacy quick start](docs/LEGACY_QUICKSTART.md) for the direct-CA CLI.
 
 ### Normal certificate API
 
@@ -79,6 +79,12 @@ Prepare valid DUT and peer certificate sets first. In the server's configured Po
 
 Set `X509LAB_ENABLE_LIFECYCLE=1` in the server or local CLI environment. REST uses independently authorized bearer scopes (`lifecycle_access`); issuer mutations and recovery issuance require administrator authorization. All mutations require `Idempotency-Key`. Prefix: `/api/v1/lifecycle/labs/{lab}`. The local CLI uses `python run_x509lab_v2.py lifecycle --help` and JSON request files. Start with existing disposable certificates, explicitly register the issuer and simulated DUT, then create a recipe and advance the run one step at a time. The report differentiates expected failure, unexecuted steps, mismatches and interrupted outcomes. No scripts, arbitrary endpoints or credentials are allowed in recipes. External CSR is available through direct renewal; application of such a credential needs a trusted embedded signer (not supplied by the default launcher). See [Lifecycle API and scenario guide](docs/V040_WS05_ja.md).
 
+### Interpreting status and scenario reports (required operating boundary)
+
+- `GET /api/v1/lifecycle/labs/{lab}/targets/{kind}/{logical}/device` returns persisted observation `health`, not a live safety verdict. A simulated device may still show `CONFIRMED` after a shared key was compromised. Obtain fresh target status (`GET .../targets/{kind}/{logical}` or CLI `lifecycle status`) and use `effective_health` for the current evaluated safety. Neither is a real hardware attestation or a guarantee beyond the observation instant.
+- Use a dedicated disposable lab. Before starting and throughout a scenario run, stop all other writers to that lab (other API/CLI callers, issuance, revocation, selection and clock changes); this is an operational prerequisite, not an enforced distributed lock. The final Normal snapshot and Lifecycle report commit are separate transactions. A concurrent Normal commit after the last observation can leave historical `PASS` even in the final step. Subsequent operations detect drift; do not treat historical PASS or an idempotent replay as current safety. Re-read status, stop on drift, and explicitly reconcile before starting a new run.
+- `PASS` means the expected result at the observed boundary, including an intentionally expected failure; it does not mean successful certificate application. A real DUT, lifecycle-driven native TLS, production trust and atomic multi-database orchestration are not provided.
+
 ## Verify or build a source package
 
 Download the canonical source ZIP and its receipt from the approved release, then compare SHA-256 with the published, trusted release value before extracting. From a trusted checkout:
@@ -88,7 +94,7 @@ python scripts/verify_archive.py PATH_TO_ZIP --canonical
 python scripts/package_source.py --out-dir ../release-output
 ```
 
-The strict verifier reconstructs the canonical ZIP from validated members and compares every byte. The receipt describes the build, not an independent approval. Only publish after reviewing the final commit's four test jobs, reproducible-release job and independent assessment. See the [v0.4.0 RC2 release guide](docs/V040_WS07_RC2_ja.md). RC2 is not the final v0.4.0 package; final version and metadata require their own CI. The deterministic ZIP excludes runtime credentials; do not use an ordinary archive of a working directory. SHA-256 / manifest verification does not authenticate the publisher by itself.
+The strict verifier reconstructs the canonical ZIP from validated members and compares every byte. The receipt describes the build, not an independent approval. Publish only after final commit CI, independent assessment, owner approvals and tag CI. See the [v0.4.0 final release guide](docs/V040_FINAL_RELEASE_ja.md). RC2 evidence is not final-build evidence. The deterministic ZIP excludes runtime credentials; do not use an ordinary archive of a working directory. SHA-256 / manifest verification does not authenticate the publisher by itself.
 
 ## Documentation
 
@@ -99,7 +105,7 @@ The strict verifier reconstructs the canonical ZIP from validated members and co
 | [Fault profiles and operation (Japanese)](docs/V030_WS04_ja.md) | 24 profiles, scenario/run/export workflow |
 | [Integration report (Japanese)](docs/V030_WS05_ja.md) | Native TLS, old-version upgrade and test boundaries |
 | [RC2 archive hardening (Japanese)](docs/V030_WS06_RC2_ja.md) | Historical review fix and tests |
-| [v0.4.0 RC2 release procedure (Japanese)](docs/V040_WS07_RC2_ja.md) | Candidate, evidence, external review and publication gates |
+| [v0.4.0 final release procedure (Japanese)](docs/V040_FINAL_RELEASE_ja.md) | Final build, evidence, external review and publication gates |
 | [Lifecycle API and scenario guide (Japanese)](docs/V040_WS05_ja.md) | Registration, renewal, rollback and run reports |
 | [v0.3.0 final release procedure (historical)](docs/V030_FINAL_RELEASE_ja.md) | Earlier publication gates |
 | [Legacy CLI](docs/LEGACY_QUICKSTART.md) | v0.1-compatible direct root/leaf flow |

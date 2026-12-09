@@ -157,7 +157,7 @@ class ReleaseTests(unittest.TestCase):
             ids=sorted(required_ids());skip=set() if os.startswith('windows') else JUNCTION_IDS
             progress.write_text(''.join(json.dumps({'event':'START','test':t})+'\n'+json.dumps({'event':'FINISH','test':t,'seconds':0.1,'outcome':'SKIP' if t in skip else 'PASS'})+'\n' for t in ids),encoding='utf-8')
             count=len(ids)
-            r['rc2_outcomes']=check_outcomes(progress,count,os.startswith('windows'))
+            r['final_outcomes']=check_outcomes(progress,count,os.startswith('windows'))
             r['test_inventory']=check_inventory(directory/'test-progress.txt',count)
             r['compatibility']=synthetic_compatibility()
             (directory/'compatibility.txt').write_text(json.dumps(r['compatibility']),encoding='utf-8')
@@ -174,7 +174,7 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'source commit mismatch'):
                 matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
             r['source_commit']=FIXTURE_COMMIT;path.write_text(json.dumps(r), encoding='utf-8')
-            for revision in ('RC1', 'RC2', 'RELEASE_ASSESSMENT_RC1', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK', 'FAILURE_ROLLBACK_FIX01', 'SCENARIO_API', 'INTEGRATION_COMPATIBILITY', 'INTEGRATION_COMPATIBILITY_FIX01'):
+            for revision in ('RC1', 'RC2', 'RELEASE_ASSESSMENT_RC1', 'RELEASE_ASSESSMENT_RC2', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK', 'FAILURE_ROLLBACK_FIX01', 'SCENARIO_API', 'INTEGRATION_COMPATIBILITY', 'INTEGRATION_COMPATIBILITY_FIX01'):
                 r['revision'] = revision
                 path.write_text(json.dumps(r), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, 'Invalid job evidence'):
@@ -212,8 +212,8 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = pkg.package(Path(d))
             self.assertEqual(r['archive'], matrix.ARCHIVE)
-            self.assertEqual(r['work_package'], 'WS07_RC2')
-            self.assertEqual(r['review_status'], 'RELEASE_CANDIDATE')
+            self.assertEqual(r['work_package'], 'WS07_FINAL')
+            self.assertEqual(r['review_status'], 'EXTERNAL_APPROVAL_REQUIRED')
             self.assertEqual(r['usage'], 'TEST_ONLY')
             self.assertEqual(json.loads((Path(d) / matrix.RECEIPT).read_text(encoding='utf-8'))['archive_sha256'], r['archive_sha256'])
 

@@ -12,12 +12,15 @@ import ws06_gate as gate
 
 def synthetic_compatibility():
     """Unit-test fixture only. Never substitute for historical execution."""
-    return {'schema':'x509lab.ws06-compatibility/v1','status':'PASS','baselines':copy.deepcopy(gate.BASELINES),
+    return {'schema':'x509lab.ws07-final-compatibility/v1','status':'PASS','baselines':copy.deepcopy(gate.BASELINES),
             'v030':{'status':'PASS','source':'v0.3.0 actual source','target':'WS-07','runs_replayed_and_inspected':24,
                     'public_bundles_verified':48,'private_exports_verified_and_audited':48,'old_private_export_audit_rows_retained':48,
                     'normal_schema':2,'fault_schema':1,'normal_unchanged':True,'old_fault_rows_and_files_unchanged':True,
                     'no_implicit_lifecycle_registration':True,'schema_migration_required':False},
             'ws05':{'source_version':'0.4.0.dev5','target_version':gate.VERSION,'schema':5,'tables_preserved_before_resume':20,
+                    'rows_preserved_before_resume':48,'normal_files_preserved_before_resume':22,'historical_receipt_replay':True,
+                    'resumed_report':'PASS','rollback':True},
+            'rc2':{'source_version':'0.4.0rc2','target_version':gate.VERSION,'schema':5,'tables_preserved_before_resume':20,
                     'rows_preserved_before_resume':48,'normal_files_preserved_before_resume':22,'historical_receipt_replay':True,
                     'resumed_report':'PASS','rollback':True}}
 

@@ -74,14 +74,14 @@ class RC1GateTests(unittest.TestCase):
 
     def test_candidate_identity_consistent(self):
         self.assertEqual(__version__,pkg.VERSION)
-        self.assertEqual((__version__,SCHEMA,WORK_PACKAGE),('0.4.0rc2',5,'WS07'))
-        self.assertEqual((pkg.PACKAGE_STEM,pkg.WORK_PACKAGE,pkg.REVIEW_STATUS),('x509-provisioning-lab_v0.4.0_RC2','WS07_RC2','RELEASE_CANDIDATE'))
-        self.assertIn('version = "0.4.0rc2"',(ROOT/'pyproject.toml').read_text(encoding='utf-8'))
+        self.assertEqual((__version__,SCHEMA,WORK_PACKAGE),('0.4.0',5,'WS07'))
+        self.assertEqual((pkg.PACKAGE_STEM,pkg.WORK_PACKAGE,pkg.REVIEW_STATUS),('x509-provisioning-lab_v0.4.0','WS07_FINAL','EXTERNAL_APPROVAL_REQUIRED'))
+        self.assertIn('version = "0.4.0"',(ROOT/'pyproject.toml').read_text(encoding='utf-8'))
 
     def test_rc2_required_ids_cannot_be_replaced_by_equal_count(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'trace.txt'
-            old=gate.rc1_required_ids();new=gate.required_ids()
+            old=gate.rc1_required_ids();new=gate.rc2_required_ids()
             self.assertEqual(len(old),506);self.assertTrue(old<new)
             missing=next(iter(sorted(new-old)))
             def replace_id(rows):
@@ -89,4 +89,4 @@ class RC1GateTests(unittest.TestCase):
                     if r['test']==missing:r['test']='test_substitute.not_the_required_test'
             n=self.evidence(p,alter=replace_id)
             self.assertEqual(n,gate.MIN_TESTS)
-            with self.assertRaisesRegex(ValueError,'Missing required RC2 test IDs'):gate.check_outcomes(p,n,True)
+            with self.assertRaisesRegex(ValueError,'Missing required final test IDs'):gate.check_outcomes(p,n,True)

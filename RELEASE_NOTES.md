@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.4.0 — Certificate Lifecycle Lab (final release format)
+
+- Retain RC2 certificate issuance, validity, simulated application, rollback, scenario safety and Fault Store behavior; Normal/Fault/Lifecycle schemas 2/1/5 are unchanged. Runtime version `0.4.0`.
+- Incorporate RC2 assessment: clarify stored device health vs fresh target effective health, the non-atomic Normal/Lifecycle observation boundary (including the final step), and the required isolated-lab / external-writer operating conditions.
+- Preserve 532 RC2 test IDs, add 3 final release gate tests (535 cumulative); require actual pinned v0.3.0, WS-05 and RC2 compatibility, individual test outcomes, exact platform skips, 10 real link checks and commit-bound four-environment archive comparison.
+- Canonical source `x509-provisioning-lab_v0.4.0_SOURCE.zip`; receipt `WS07_FINAL` / `EXTERNAL_APPROVAL_REQUIRED` / `TEST_ONLY`. Final-build validation and external release approvals remain separate. See [final release and approval procedure](docs/V040_FINAL_RELEASE_ja.md).
+- Native Lifecycle TLS (P1), multi-DUT management (P2), real-device integration and production CA use remain outside this release.
+
 ## v0.4.0rc2 — Lifecycle Safety & Scenario Integrity Hardening
 
 - IA-R01: evaluate all lab-local recorded key/CA compromises by SPKI in validated snapshots; reject impacted registration, acknowledgment, selection and ordinary renewal; retain historical Normal data and administrator fresh-key recovery.

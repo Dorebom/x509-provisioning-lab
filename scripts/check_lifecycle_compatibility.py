@@ -1,7 +1,7 @@
-"""WS-06 real historical sources, separate processes, disposable repositories.
+"""WS-07 final real historical sources, separate processes, disposable repositories.
 
-Default: extract the two pinned commits with git archive (full history needed).
-Offline: pass --v030 / --ws05 paths to independently verified extracted sources.
+Default: extract the three pinned commits with git archive (full history needed).
+Offline: pass --v030 / --ws05 / --rc2 paths to independently verified extracted sources.
 A source manifest is pinned and every listed byte is checked before execution.
 No operational repositories or keys are used. Evidence is public-only.
 """
@@ -106,21 +106,31 @@ def db_rows(path):
 
 def files(path):return {p.relative_to(path).as_posix():sha(p.read_bytes()) for p in path.rglob('*') if p.is_file()}
 
-def evaluate(v030=None,ws05=None):
-    with tempfile.TemporaryDirectory(prefix='x509-ws06-compat-') as d:
-        temp=Path(d);old=baseline_source('v030',v030,temp);previous=baseline_source('ws05',ws05,temp)
+def resume_history(previous, seed_code, temp, name):
+    art=temp/name/'artifacts';art.mkdir(parents=True)
+    seed=json.loads(run(previous,seed_code,art))
+    db=art/'lifecycle-repository'/'lifecycle.sqlite3';before=db_rows(db);normal=files(art/'v2-repository')
+    read=json.loads(run(BASE,WS05_READ,art));assert db_rows(db)==before and files(art/'v2-repository')==normal
+    final=json.loads(run(BASE,WS05_CONTINUE,art));after=db_rows(db)
+    for table in ('lifecycle_scenarios','lifecycle_runs','lifecycle_run_steps','lifecycle_step_results','public_calls','public_results','events'):
+        assert all(row in after[table] for row in before[table]),table
+    return {'source_version':seed['version'],'target_version':read['version'],'schema':5,
+            'tables_preserved_before_resume':len(before),'rows_preserved_before_resume':sum(map(len,before.values())),
+            'normal_files_preserved_before_resume':len(normal),'historical_receipt_replay':True,
+            'resumed_report':final['resumed_report'],'rollback':final['rollback']}
+
+
+def evaluate(v030=None,ws05=None,rc2=None):
+    with tempfile.TemporaryDirectory(prefix='x509-final-compat-') as d:
+        temp=Path(d);old=baseline_source('v030',v030,temp);previous=baseline_source('ws05',ws05,temp);candidate=baseline_source('rc2',rc2,temp)
         a=temp/'old030'/'artifacts';a.mkdir(parents=True)
         run(old,V030_OLD,a);v=json.loads(run(BASE,V030_NEW,a))
-        b=temp/'old05'/'artifacts';b.mkdir(parents=True)
-        seed=json.loads(run(previous,WS05_OLD,b));db=b/'lifecycle-repository'/'lifecycle.sqlite3';before=db_rows(db);normal=files(b/'v2-repository')
-        read=json.loads(run(BASE,WS05_READ,b));assert db_rows(db)==before and files(b/'v2-repository')==normal
-        final=json.loads(run(BASE,WS05_CONTINUE,b));after=db_rows(db)
-        for table in ('lifecycle_scenarios','lifecycle_runs','lifecycle_run_steps','lifecycle_step_results','public_calls','public_results','events'):
-            assert all(row in after[table] for row in before[table]),table
-        return {'schema':'x509lab.ws06-compatibility/v1','status':'PASS','baselines':BASELINES,'v030':v,'ws05':{'source_version':seed['version'],'target_version':read['version'],'schema':5,'tables_preserved_before_resume':len(before),'rows_preserved_before_resume':sum(map(len,before.values())),'normal_files_preserved_before_resume':len(normal),'historical_receipt_replay':True,'resumed_report':final['resumed_report'],'rollback':final['rollback']}}
+        b=resume_history(previous,WS05_OLD,temp,'old05')
+        c=resume_history(candidate,WS05_OLD.replace("assert __version__=='0.4.0.dev5'","assert __version__=='0.4.0rc2'"),temp,'oldrc2')
+        return {'schema':'x509lab.ws07-final-compatibility/v1','status':'PASS','baselines':BASELINES,'v030':v,'ws05':b,'rc2':c}
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--v030',type=Path);p.add_argument('--ws05',type=Path);a=p.parse_args()
-    try:print(json.dumps(evaluate(a.v030,a.ws05),indent=2))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--v030',type=Path);p.add_argument('--ws05',type=Path);p.add_argument('--rc2',type=Path);a=p.parse_args()
+    try:print(json.dumps(evaluate(a.v030,a.ws05,a.rc2),indent=2))
     except (OSError,ValueError,RuntimeError,AssertionError,subprocess.SubprocessError) as e:
         print(json.dumps({'status':'FAIL','error':type(e).__name__,'detail':str(e)}));sys.exit(1)

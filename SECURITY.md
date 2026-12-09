@@ -50,4 +50,8 @@ Scenario/report state and receipts are not a cryptographic audit log against a h
 
 Fault Store auxiliary SQLite files may disappear during normal commits; RC2 permits only absent sidecars and retains required-file, symlink, reparse, hardlink and file-type guards.
 
-RC2 release evidence binds each job to its checkout commit and records test outcomes. It is not a cryptographic signature or independent approval. Review publication rights and secret exposure independently. See [assessment and release gates](docs/V040_WS07_RC2_ja.md).
+Final release evidence binds each job to its checkout commit and records test outcomes. It is not a cryptographic signature or independent approval. Review publication rights and secret exposure independently. See [assessment and release gates](docs/V040_FINAL_RELEASE_ja.md).
+
+The simulated device endpoint's stored `health` is an observation history, not a current security verdict. Use a fresh target status `effective_health` for current evaluated safety; `device.health=CONFIRMED` can coexist with `effective_health=BLOCKED` after key compromise. Historical receipt replay does not authorize a new operation.
+
+For a scenario, stop all external writers to the same disposable lab before starting and throughout the run. This is an operating requirement, not an enforced distributed lock. A Normal commit after the final Normal observation can remain outside the report's snapshot, even for the final step, so a historical PASS is not current safety. Re-read status and explicitly reconcile drift. The release does not guarantee distributed atomicity.

@@ -1,0 +1,10 @@
+{
+  "schema": "x509lab.ws07-final-test-inventory/v1",
+  "baseline_commit": "51361d06ace32d69ae084dd02a809d33a87d2ea8",
+  "baseline_required": 532,
+  "added_tests": [
+    "test_final_release_gate.FinalGateTests.test_final_inventory_retains_rc2_and_requires_added_ids",
+    "test_final_release_gate.FinalGateTests.test_rc2_compatibility_is_required_and_pinned",
+    "test_final_release_gate.FinalGateTests.test_final_matrix_rejects_candidate_or_missing_rc2_receipt"
+  ]
+}
