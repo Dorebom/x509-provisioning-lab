@@ -1,6 +1,6 @@
 # GitHub release setup
 
-> Current candidate: v0.4.0rc1 (WS-07). Follow [RC1 release and assessment guide](docs/V040_WS07_RC1_ja.md) for current CI and publication gates. Historical v0.3.0 instructions follow below. Do not create a final v0.4.0 tag from an RC1 commit.
+> Current candidate: v0.4.0rc2 (WS-07). Follow [RC2 release and assessment guide](docs/V040_WS07_RC2_ja.md) for current CI and publication gates. Historical v0.3.0 instructions follow below. Do not create a final v0.4.0 tag from a candidate commit.
 
 Repository: `Dorebom/x509-provisioning-lab` · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 

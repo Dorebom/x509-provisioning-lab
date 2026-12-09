@@ -55,6 +55,7 @@ def snapshot_tx(tx,target,ids=()):
         unique=set(i for i in ids if i is not None)
         if latest:unique.add(latest['id'])
         objects={i:_snapshot_object(tx,target,i) for i in sorted(unique)}
+        _mark_compromised(tx,target.lab,objects.values())
         return {'latest_id':latest['id'] if latest else None,'objects':objects}
     except (KeyError,TypeError,ValueError,x509.DuplicateExtension,x509.ExtensionNotFound) as exc:
         raise LabError('ARTIFACT_CORRUPT','Invalid Normal certificate metadata',409) from exc
@@ -80,6 +81,7 @@ def evaluate(obj,clock,threshold=None):
         remaining=int((parse_utc(c['not_after'])-at).total_seconds()) if at else None
         revoked=bool(at and c['revoked_at'] and parse_utc(c['revoked_at'])<=at)
         state=('TIME_UNTRUSTED' if not trusted else 'REVOKED' if revoked else
+               'KEY_COMPROMISED' if c.get('key_compromised',False) else
                'NOT_YET_VALID' if at<parse_utc(c['not_before']) else 'EXPIRED' if remaining<0 else 'VALID')
         rows.append({**c,'remaining_seconds':remaining,'state':state,'threshold_seconds':th,
                      'threshold_reached':trusted and th is not None and remaining<=th,
@@ -87,6 +89,7 @@ def evaluate(obj,clock,threshold=None):
     return {'object_id':obj['object_id'],'generation':obj['generation'],'hierarchy':obj['hierarchy'],'components':rows,
             'chain_remaining_seconds':min(r['remaining_seconds'] for r in rows) if trusted else None,
             'chain_valid':all(r['state']=='VALID' for r in rows),
+            'key_compromised':any(r.get('key_compromised',False) for r in rows),
             'revocation_recorded':any(r['revoked_at'] is not None for r in rows),
             'renewal_required':rows[0]['renewal_required'],'evaluation_at':clock['evaluation_at'],'time_trusted':trusted}
 
@@ -96,6 +99,7 @@ def require_selectable(obj,clock,*,future_candidate=False):
     ev=evaluate(obj,clock)
     # A simulated historical time must never hide a revocation already recorded.
     require(not ev['revocation_recorded'],'CERT_REVOKED_LAB','Recorded revocation forbids selection',409)
+    require(not ev['key_compromised'],'LC_KEY_COMPROMISED','Known compromised public key in certificate chain',409)
     if future_candidate:
         require(all(c['state'] in ('VALID','NOT_YET_VALID') for c in ev['components']),'CERT_TIME_INVALID','Candidate is expired or invalid',409)
     else:
@@ -105,17 +109,29 @@ def require_selectable(obj,clock,*,future_candidate=False):
 
 
 
-def reject_compromised(tx,lab,objects):
-    """Reject known compromised SPKIs, even from a different generation.
-
-    No implicit revocation write. Check all records in this lab with a recorded
-    key/CA compromise; historical expiry or simulated time cannot hide it.
-    """
-    spkis={c['spki_sha256'] for obj in objects for c in obj['components']}
+def compromised_spkis(tx,lab):
+    """Recorded compromise is independent of evaluation time and generation."""
+    result=set()
     for row in tx.c.execute("SELECT id FROM objects WHERE lab=? AND revoked_at IS NOT NULL AND reason IN ('key-compromise','ca-compromise')",(lab,)):
         rec=tx.record(row[0]);name={'root':'root.cert.pem','issuer':'intermediate.cert.pem','set':'leaf.cert.pem'}[rec['kind']]
         cert,_=row_cert(tx,rec,name)
-        require(digest(pki.public_der(cert.public_key())) not in spkis,'LC_KEY_COMPROMISED','Known compromised public key in renewal chain',409)
+        result.add(digest(pki.public_der(cert.public_key())))
+    return result
+
+
+def _mark_compromised(tx,lab,objects):
+    # Add a marker only for affected components. Unaffected snapshots keep
+    # exactly the old canonical hash, including persisted RC1/WS05 pins.
+    compromised=compromised_spkis(tx,lab)
+    for obj in objects:
+        for component in obj['components']:
+            if component['spki_sha256'] in compromised:component['key_compromised']=True
+
+
+def reject_compromised(tx,lab,objects):
+    """Same lab-wide SPKI rule at the Normal mutation boundary."""
+    spkis={c['spki_sha256'] for obj in objects for c in obj['components']}
+    require(not spkis.intersection(compromised_spkis(tx,lab)), 'LC_KEY_COMPROMISED','Known compromised public key in certificate chain',409)
 
 
 def root_snapshot(normal,lab):
@@ -125,6 +141,7 @@ def root_snapshot(normal,lab):
         with normal.store.transaction() as tx:
             l=tx.lab(lab);r=tx.latest(lab,'root','root');cert,_=row_cert(tx,r,'root.cert.pem')
             pki.validate_cert(cert,cert,cert.not_valid_before_utc,ca=True,pathlen=0 if l['hierarchy']=='direct' else 1)
-            return {'object_id':r['id'],'generation':r['generation'],'hierarchy':l['hierarchy'],'components':[_component(r,cert,'root')]}
+            obj={'object_id':r['id'],'generation':r['generation'],'hierarchy':l['hierarchy'],'components':[_component(r,cert,'root')]}
+            _mark_compromised(tx,lab,[obj]);return obj
     except (KeyError,ValueError,TypeError) as exc:
         raise LabError('ARTIFACT_CORRUPT','Invalid root certificate metadata',409) from exc

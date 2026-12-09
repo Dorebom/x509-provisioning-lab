@@ -1,4 +1,4 @@
-"""Validate all four strict WS-07 RC1 jobs, actual canonical ZIPs and receipts."""
+"""Validate all four strict WS-07 RC2 jobs, actual canonical ZIPs and receipts."""
 import hashlib
 import json
 import re
@@ -22,8 +22,8 @@ if __package__:
 else:
     from ws07_gate import MIN_TESTS, REVISION, check_commit, check_outcomes, checked_out_commit
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = {(os, py): f'x509lab-v040-ws07-rc1-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
-LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm'}
+EXPECTED = {(os, py): f'x509lab-v040-ws07-rc2-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
+LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm','test_fault_sidecar_journal','test_fault_sidecar_wal','test_fault_sidecar_shm'}
 JUNCTIONS = {'test_windows_fault_junction_reserved', 'test_H12_real_windows_junction_rejected'}
 ARCHIVE = PACKAGE_STEM+'_SOURCE.zip'
 RECEIPT = PACKAGE_STEM+'_SOURCE_RECEIPT.json'
@@ -49,8 +49,8 @@ def check(base, *, expected_source_commit, expected_manifest_sha256=None):
         directory=base/folder
         if check_inventory(directory/'test-progress.txt',r['tests']['total'])!=r['test_inventory']:
             raise ValueError('Test inventory evidence differs: '+folder)
-        if check_outcomes(directory/'test-progress.txt',r['tests']['total'],os.startswith('windows'))!=r['rc1_outcomes']:
-            raise ValueError('RC1 test outcome evidence differs: '+folder)
+        if check_outcomes(directory/'test-progress.txt',r['tests']['total'],os.startswith('windows'))!=r['rc2_outcomes']:
+            raise ValueError('RC2 test outcome evidence differs: '+folder)
         compatibility=json.loads((directory/'compatibility.txt').read_text(encoding='utf-8'))
         if check_compatibility(compatibility)!=r['compatibility']:
             raise ValueError('Compatibility evidence differs: '+folder)
@@ -88,7 +88,7 @@ def check(base, *, expected_source_commit, expected_manifest_sha256=None):
         with zipfile.ZipFile(path) as z:
             if hashlib.sha256(z.read('x509-provisioning-lab/MANIFEST.sha256')).hexdigest() != identity['manifest_sha256']:
                 raise ValueError('Archive manifest differs from job evidence: ' + folder)
-    return {'status': 'PASS', 'jobs': len(identities), 'archive_identity': identity, 'actual_archive_bytes_compared': True, 'historical_compatibility_jobs':len(identities), 'required_test_ids_verified':True, 'source_commit':expected_source_commit,'rc1_outcomes_verified':True,'independent_approval': 'EXTERNAL_REQUIRED'}
+    return {'status': 'PASS', 'jobs': len(identities), 'archive_identity': identity, 'actual_archive_bytes_compared': True, 'historical_compatibility_jobs':len(identities), 'required_test_ids_verified':True, 'source_commit':expected_source_commit,'rc2_outcomes_verified':True,'independent_approval': 'EXTERNAL_REQUIRED'}
 
 
 if __name__ == '__main__':

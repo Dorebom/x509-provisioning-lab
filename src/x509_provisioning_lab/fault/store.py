@@ -71,11 +71,20 @@ def _guard(path):
         raise LabError('UNSAFE_PATH','Links or reparse points are not allowed') from exc
 
 
-def _regular(path):
-    p=_guard(path)
+def _regular(path, *, optional=False):
+    # SQLite can unlink an auxiliary file during another connection's commit.
+    # Inspect the leaf once, without following it; absence is acceptable only
+    # for the three optional sidecars, never for the DB or run artifacts.
+    p=Path(path).absolute()
+    _guard(p.parent)
     try: s=p.lstat()
     except FileNotFoundError as exc:
+        if optional:return None
         raise LabError('FAULT_ARTIFACT_CORRUPT','Expected regular file missing',409) from exc
+    except OSError as exc:
+        raise LabError('FAULT_NOT_READY','Fault repository file operation failed',503) from exc
+    require(not (stat.S_ISLNK(s.st_mode) or getattr(s,'st_file_attributes',0)&0x400),
+            'UNSAFE_PATH','Links or reparse points are not allowed')
     require(stat.S_ISREG(s.st_mode) and s.st_nlink==1,'FAULT_ARTIFACT_CORRUPT','Expected independent regular file',409)
     return s
 
@@ -236,8 +245,7 @@ class FaultStore:
     def _connect(self,create=False):
         for p in (self.base,self.db,self.objects):_guard(p)
         for suffix in ('-journal','-wal','-shm'):
-            p=_guard(Path(str(self.db)+suffix))
-            if p.exists():_regular(p)
+            _regular(Path(str(self.db)+suffix),optional=True)
         require(self.base.is_dir() and self.db.is_file() and self.objects.is_dir(),'FAULT_NOT_READY','Fault repository is incomplete',503)
         _regular(self.db)
         c=None

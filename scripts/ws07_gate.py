@@ -1,4 +1,4 @@
-"""RC1-specific outcome, acceptance and source provenance gates (not approval)."""
+"""RC2-specific outcome, acceptance and source provenance gates (not approval)."""
 import hashlib
 import json
 import re
@@ -10,14 +10,14 @@ else:
     from ws06_gate import inventory, check_inventory
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
-MIN_TESTS=506
-REVISION='RELEASE_ASSESSMENT_RC1'
+MIN_TESTS=532
+REVISION='RELEASE_ASSESSMENT_RC2'
 JUNCTION_IDS={
     'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
     'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
 }
 
-def required_ids():
+def rc1_required_ids():
     d=inventory(); old=set(d['ws05_tests'])|set(d['ws06_added_tests'])|set(d['ws06_fix01_added_tests'])
     new=json.loads((ROOT/'docs/V040_WS07_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
     ids=new['added_tests']
@@ -26,6 +26,18 @@ def required_ids():
             and len(ids)==len(set(ids))==5 and not old.intersection(ids)
             and all(type(s) is str and s for s in ids)):
         raise ValueError('Invalid RC1 test inventory')
+    return old|set(ids)
+
+
+def required_ids():
+    old=rc1_required_ids()
+    d=json.loads((ROOT/'docs/V040_WS07_RC2_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=d['added_tests']
+    if not (d['schema']=='x509lab.ws07-rc2-test-inventory/v1' and d['baseline_commit']=='078894de76363638ae5cb58ba25cbc69292edbed'
+            and d['baseline_required']==len(old)==506 and type(ids) is list
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==MIN_TESTS-len(old)
+            and not old.intersection(ids)):
+        raise ValueError('Invalid RC2 test inventory')
     return old|set(ids)
 
 def check_acceptance(cases, required):
@@ -50,7 +62,7 @@ def check_outcomes(path,total,windows):
     required=required_ids()
     with path.open(encoding='utf-8') as f:rows=[json.loads(line) for line in f]
     done={r['test']:r.get('outcome') for r in rows if r['event']=='FINISH'}
-    if not required<=set(done) or len(done)!=total or total<MIN_TESTS:raise ValueError('Missing required RC1 test IDs')
+    if not required<=set(done) or len(done)!=total or total<MIN_TESTS:raise ValueError('Missing required RC2 test IDs')
     expected_skips=set() if windows else JUNCTION_IDS
     if {k for k,v in done.items() if v=='SKIP'}!=expected_skips or any(v!='PASS' and not (v=='SKIP' and k in expected_skips) for k,v in done.items()):
         raise ValueError('Unexpected test outcome or skip ID')

@@ -201,11 +201,15 @@ class RenewalTests(unittest.TestCase):
 
     def test_compromised_historical_leaf_key_blocks_reuse(self):
         n=self.normal.renew(self.lid,Renew(key_mode='reuse'));self.normal.revoke_set(n['certificate_set_id'],Revoke(reason='key-compromise'));s=self.g.status(self.user,self.t)
-        self.g.acknowledge(self.user,self.t,ReconcileSelection(expected_revision=s['revision'],expected_snapshot=s['observed_snapshot_sha256']),'ack',observer=self.observer(self.t,self.lid));o=self.renew(self.req(key_mode='reuse'));self.assertEqual(o['failure_code'],'LC_KEY_COMPROMISED');self.assertEqual(o['state'],'FAILED')
+        self.assertEqual(s['effective_health'],'BLOCKED')
+        self.error('LC_KEY_COMPROMISED',self.g.acknowledge,self.user,self.t,ReconcileSelection(expected_revision=s['revision'],expected_snapshot=s['observed_snapshot_sha256']),'ack',observer=self.observer(self.t,self.lid))
+        self.error('LC_KEY_COMPROMISED',self.renew,self.req(key_mode='reuse'))
 
     def test_compromised_historical_issuer_key_blocks_leaf(self):
         n=self.normal.renew_issuer('lab','ca-a',IssuerRenew(key_mode='reuse'));self.normal.revoke_issuer('lab','ca-a',IssuerRevoke(reason='ca-compromise',issuer_generation_id=n['issuer_generation_id']));s=self.g.status(self.admin,self.i)
-        self.g.acknowledge(self.admin,self.i,ReconcileSelection(expected_revision=s['revision'],expected_snapshot=s['observed_snapshot_sha256']),'ack');o=self.renew(self.req());self.assertEqual(o['failure_code'],'LC_KEY_COMPROMISED');self.assertEqual(self.latest(),self.lid)
+        self.assertEqual(s['effective_health'],'BLOCKED')
+        self.error('LC_KEY_COMPROMISED',self.g.acknowledge,self.admin,self.i,ReconcileSelection(expected_revision=s['revision'],expected_snapshot=s['observed_snapshot_sha256']),'ack')
+        self.error('LC_KEY_COMPROMISED',self.renew,self.req());self.assertEqual(self.latest(),self.lid)
 
     def test_untrusted_clock_rejected(self):
         self.g.create_clock(self.admin,'lab',ClockCreate(run_id='run',evaluation_at=pki.iso(pki.now()),dedicated_lab=True,trusted=False),'clock');self.error('LC_TIME_UNTRUSTED',self.renew,self.req(clock='run'))

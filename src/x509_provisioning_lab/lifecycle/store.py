@@ -5,6 +5,7 @@ No Normal/Fault transaction is held while a Lifecycle transaction runs.
 An existing incomplete repository is never recreated. OS user is the boundary.
 """
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
@@ -20,6 +21,11 @@ REPOSITORY_NAME = 'lifecycle-repository'
 DB_NAME = 'lifecycle.sqlite3'
 RESERVED = {'v2-repository','fault-repository','lifecycle-repository','exports'}
 MEMBERS = {DB_NAME, DB_NAME+'-journal', DB_NAME+'-wal', DB_NAME+'-shm'}
+# A scenario step attributes only target events committed by its own synchronous
+# execution context. Other threads/processes have no access to this collector.
+# A crash before result persistence still leaves the existing UNKNOWN journal.
+_STEP_EVENTS = ContextVar('lifecycle_step_events', default=None)
+
 # Declared once for creation and exact schema validation (including indexes and
 # immutability triggers). Keep the exact WS-01 schema for a checked migration.
 LEGACY_DDL = (
@@ -242,12 +248,29 @@ class LifecycleStore:
             if c is not None: c.close()
 
     @contextmanager
+    def capture_step_events(self,target):
+        committed=set()
+        token=_STEP_EVENTS.set((self.db,target.key(),committed))
+        try:yield committed
+        finally:_STEP_EVENTS.reset(token)
+
+    @contextmanager
     def _transaction(self,write=False):
         with self._connect() as c:
             c.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+            capture=_STEP_EVENTS.get() if write else None
             try:
+                if capture and capture[0]==self.db:
+                    key=capture[1]
+                    cursor=c.execute('SELECT coalesce(max(seq),0) FROM events WHERE lab=? AND kind=? AND logical=?',key).fetchone()[0]
+                else:capture=None
                 yield c
+                # Collect under the same write lock, and attribute only after
+                # the commit succeeds. Rolled-back rowids can be reused.
+                if capture:
+                    ids={r[0] for r in c.execute('SELECT seq FROM events WHERE lab=? AND kind=? AND logical=? AND seq>?',(*key,cursor))}
                 c.commit()
+                if capture:capture[2].update(ids)
             except BaseException:
                 if c.in_transaction:c.rollback()
                 raise

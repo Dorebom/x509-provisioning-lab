@@ -243,8 +243,9 @@ class GenerationManager:
         local=self._capture(target,req.clock_id);d,stored,_,clock=local
         require(stored and d['health']=='CONFIRMED' and d['revision']==req.expected_revision and d['candidate_id']==req.object_id,'LC_CONFLICT','Explicit candidate selection required',409)
         before=snapshot(self.normal,target,self._refs(d));h=snapshot_hash(before)
-        require(h==req.expected_snapshot==stored['snapshot_hash'],'LC_RECONCILE_REQUIRED','Explicit reselection required after Normal change',409)
+        require(h==req.expected_snapshot,'LC_RECONCILE_REQUIRED','Observed snapshot changed',409)
         obj=before['objects'][req.object_id];require_selectable(obj,clock)
+        require(h==stored['snapshot_hash'],'LC_RECONCILE_REQUIRED','Explicit reselection required after Normal change',409)
         with self.normal.store.transaction() as tx:
             require(snapshot_tx(tx,target,self._refs(d))==before,'LC_RECONCILE_REQUIRED','Normal issuer changed during selection',409)
             reject_compromised(tx,target.lab,[obj])

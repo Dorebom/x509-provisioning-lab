@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.4.0rc2 — Lifecycle Safety & Scenario Integrity Hardening
+
+- IA-R01: evaluate all lab-local recorded key/CA compromises by SPKI in validated snapshots; reject impacted registration, acknowledgment, selection and ordinary renewal; retain historical Normal data and administrator fresh-key recovery.
+- IA-R02: require trusted pinned evaluation clock inside the simulated device write transaction, including apply and rollback delivery.
+- IA-R03: verify per-action Normal and Lifecycle changes, operation/clock receipts and committed-event attribution; stop ambiguous or external drift as UNKNOWN. Normal and Lifecycle remain separate transaction boundaries.
+- Fix the Fault Store sidecar validation race found in the first RC2 regression run; retain required file and link checks.
+- Preserve the original 506 test IDs and add 26 tests (532 total); same DB schemas and release gates. Runtime `0.4.0rc2`, candidate only. See [RC2 assessment and release guide](docs/V040_WS07_RC2_ja.md).
+
 ## v0.4.0rc1 — Certificate Lifecycle Lab (WS-07 candidate)
 
 - Retain WS-06 FIX01 runtime functionality and Normal/Fault/Lifecycle schemas 2/1/5; update version and readiness stage only.

@@ -331,7 +331,9 @@
       "requirement": "時刻不可信→停止",
       "tests": [
         "test_lifecycle_generation.GenerationTests.test_untrusted_clock_stops_selection",
-        "test_lifecycle_recovery.RecoveryTests.test_invalid_clock_stops_apply"
+        "test_lifecycle_recovery.RecoveryTests.test_invalid_clock_stops_apply",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p03_clock_invalidated_before_apply_commit",
+        "test_lifecycle_rc2_safety.SafetyTests.test_clock_advance_past_expiry_before_apply"
       ],
       "additional_gate": null,
       "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
@@ -391,7 +393,9 @@
       "tests": [
         "test_lifecycle_generation.GenerationTests.test_register_requires_observation",
         "test_lifecycle_generation.GenerationTests.test_register_explicit_old_generation",
-        "test_lifecycle_scenario.ScenarioTests.test_simulated_declaration_strict_and_device_persisted"
+        "test_lifecycle_scenario.ScenarioTests.test_simulated_declaration_strict_and_device_persisted",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p02_unregistered_leaf_shared_key_rejected",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p05_unregistered_ca_shared_key_rejected"
       ],
       "additional_gate": null,
       "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
@@ -404,7 +408,12 @@
       "tests": [
         "test_lifecycle_generation.GenerationTests.test_generation_drift_and_reconcile",
         "test_lifecycle_generation.GenerationTests.test_revocation_cannot_be_hidden_by_past_clock",
-        "test_lifecycle_integration.LifecycleIntegrationTests.test_I06_external_normal_renewal_detected_over_https"
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I06_external_normal_renewal_detected_over_https",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p04_status_external_issuance_inside_step",
+        "test_lifecycle_rc2_safety.SafetyTests.test_external_generation_after_mutating_step_receipt",
+        "test_lifecycle_rc2_safety.SafetyTests.test_external_revocation_after_renewal_receipt",
+        "test_lifecycle_rc2_safety.SafetyTests.test_external_issuer_update_during_clock_step",
+        "test_lifecycle_rc2_safety.SafetyTests.test_external_policy_during_activate_after_receipt"
       ],
       "additional_gate": null,
       "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
@@ -417,7 +426,12 @@
       "tests": [
         "test_lifecycle_renewal.RenewalTests.test_compromised_historical_leaf_key_blocks_reuse",
         "test_lifecycle_renewal.RenewalTests.test_compromised_historical_issuer_key_blocks_leaf",
-        "test_lifecycle_recovery.RecoveryTests.test_rollback_compromised_shared_key_refused"
+        "test_lifecycle_recovery.RecoveryTests.test_rollback_compromised_shared_key_refused",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p01_active_shared_key_blocks_status_ack_and_allows_recovery",
+        "test_lifecycle_rc2_safety.SafetyTests.test_ca_candidate_and_descendant_chain_share_compromise",
+        "test_lifecycle_rc2_safety.SafetyTests.test_shared_csr_key_across_targets_and_unrelated_control",
+        "test_lifecycle_rc2_safety.SafetyTests.test_superseded_same_key_is_not_compromise",
+        "test_lifecycle_rc2_safety.SafetyTests.test_issuer_candidate_selected_before_compromise_cannot_activate"
       ],
       "additional_gate": null,
       "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
@@ -491,7 +505,9 @@
         "test_lifecycle_recovery.RecoveryTests.test_no_effect_before_send_confirm_old",
         "test_lifecycle_recovery.RecoveryTests.test_lost_apply_response_reconcile",
         "test_lifecycle_integration.LifecycleIntegrationTests.test_I08_revoked_candidate_cannot_apply",
-        "test_lifecycle_integration.LifecycleIntegrationTests.test_I01_verified_https_scenario_restart_and_peer_invariance"
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I01_verified_https_scenario_restart_and_peer_invariance",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p06_clock_invalidated_before_rollback_commit",
+        "test_lifecycle_rc2_safety.SafetyTests.test_clock_revision_changes_before_pending_rollback"
       ],
       "additional_gate": null,
       "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
@@ -503,7 +519,8 @@
       "requirement": "PoP replay・古いfence→拒否",
       "tests": [
         "test_lifecycle_recovery.RecoveryTests.test_external_csr_wrong_key_or_replayed_signature",
-        "test_lifecycle_recovery.RecoveryTests.test_late_delivery_after_observation_rejected"
+        "test_lifecycle_recovery.RecoveryTests.test_late_delivery_after_observation_rejected",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p03_clock_invalidated_before_apply_commit"
       ],
       "additional_gate": null,
       "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
@@ -516,7 +533,10 @@
       "tests": [
         "test_lifecycle_scenario.ScenarioTests.test_no_secret_in_public_journal",
         "test_lifecycle_scenario.ScenarioTests.test_expected_mismatch_stops_next_step",
-        "test_lifecycle_scenario.ScenarioTests.test_process_exit_during_scenario_step"
+        "test_lifecycle_scenario.ScenarioTests.test_process_exit_during_scenario_step",
+        "test_lifecycle_rc2_safety.SafetyTests.test_same_actor_other_context_reconcile_is_not_step_event",
+        "test_lifecycle_rc2_safety.SafetyTests.test_extra_clock_advance_during_clock_step",
+        "test_lifecycle_rc2_safety.SafetyTests.test_intentional_clock_invalidation_is_valid_negative_scenario"
       ],
       "additional_gate": null,
       "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",

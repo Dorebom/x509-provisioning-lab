@@ -176,8 +176,12 @@ class RenewalEngine:
                 'LC_CONFLICT','Registered target without pending candidate and current revision required',409)
         target_snap=snapshot(self.normal,target,self.manager._refs(d));h=snapshot_hash(target_snap)
         recovery=isinstance(req,RecoveryRenewalRequest)
-        require(h==req.expected_snapshot and (recovery or h==stored['snapshot_hash']),'LC_RECONCILE_REQUIRED','Target Normal snapshot changed',409)
+        require(h==req.expected_snapshot,'LC_RECONCILE_REQUIRED','Target Normal snapshot changed',409)
         active=target_snap['objects'][d['confirmed_id']]
+        if not recovery:
+            require(not any(c.get('key_compromised',False) for c in active['components']),
+                    'LC_KEY_COMPROMISED','Known compromised public key in active chain',409)
+        require(recovery or h==stored['snapshot_hash'],'LC_RECONCILE_REQUIRED','Target Normal snapshot changed',409)
         require(active['components'][0]['fingerprint_sha256']==d['observed_fp'],'LC_RECONCILE_REQUIRED','Registered identity changed',409)
         require(bool(clock['trusted']),'LC_TIME_UNTRUSTED','Trusted evaluation clock required',409)
         if not recovery:require_selectable(active,clock)
@@ -188,8 +192,8 @@ class RenewalEngine:
             issuer_local=self.manager._capture(issuer_target,req.clock_id);i,si,_,ic=issuer_local
             require(si and i['health']=='CONFIRMED','LC_RECONCILE_REQUIRED','Issuer is not registered and confirmed',409)
             issuer_snap=snapshot(self.normal,issuer_target,self.manager._refs(i))
-            require(snapshot_hash(issuer_snap)==si['snapshot_hash'],'LC_RECONCILE_REQUIRED','Issuer Normal snapshot changed',409)
             issuer_id=i['confirmed_id'];require_selectable(issuer_snap['objects'][issuer_id],ic)
+            require(snapshot_hash(issuer_snap)==si['snapshot_hash'],'LC_RECONCILE_REQUIRED','Issuer Normal snapshot changed',409)
         else:
             require(target.logical!='root' and active['hierarchy']=='intermediate','INVALID_HIERARCHY','Root rotation is not supported',409)
             require(req.renewal.key_mode in ('new','reuse') and req.renewal.issuer_id is None,'INVALID_REQUEST','Intermediate renewal permits only new/reuse key',422)

@@ -62,6 +62,12 @@ class SimulatedTransport:
                 require(r['op_id']==step['op_id'] and r['object_id']==step['to_id'],'LC_CONFLICT','Fence already consumed',409)
                 return r
             require(r['fence']<step['fence'] and r['object_id']==step['from_id'],'LC_CONFLICT','Device state changed before delivery',409)
+            # Linearize the clock check with the simulated device mutation.
+            # An invalidation committed before this transaction must prevent
+            # the effect; a later invalidation cannot undo a committed effect.
+            op=self.store._op(c,target.lab,step['op_id']);clock=evaluation(c,target.lab,op['clock_id'])
+            require(bool(clock['trusted']) and (op['clock_id'] is None or clock==json.loads(step['clock'])),
+                    'LC_TIME_UNTRUSTED','Clock changed before simulated effect',409)
             c.execute('UPDATE simulated_devices SET object_id=?,fence=?,op_id=? WHERE lab=? AND kind=? AND logical=?',
                       (step['to_id'],step['fence'],step['op_id'],*target.key()))
             return self._row(c,target)

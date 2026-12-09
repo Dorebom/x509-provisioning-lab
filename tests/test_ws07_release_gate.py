@@ -38,7 +38,7 @@ class RC1GateTests(unittest.TestCase):
             self.assertFalse(r.wasSuccessful())
             outcomes={x['test'].rsplit('.',1)[-1]:x['outcome'] for x in map(json.loads,p.read_text().splitlines()) if x['event']=='FINISH'}
             self.assertEqual(outcomes,{'test_ok':'PASS','test_fail':'FAIL','test_error':'ERROR','test_skip':'SKIP'})
-            n=self.evidence(p);self.assertEqual(gate.check_outcomes(p,n,True)['required_total'],506)
+            n=self.evidence(p);self.assertEqual(gate.check_outcomes(p,n,True)['required_total'],gate.MIN_TESTS)
             for outcome in ('FAIL','ERROR','EXPECTED_FAILURE','UNEXPECTED_SUCCESS',None):
                 self.evidence(p,alter=lambda rows:rows[1].update(outcome=outcome))
                 with self.assertRaisesRegex(ValueError,'Unexpected test outcome'):gate.check_outcomes(p,n,True)
@@ -48,7 +48,7 @@ class RC1GateTests(unittest.TestCase):
     def test_progress_requires_exact_skip_ids(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'trace.txt';n=self.evidence(p,False)
-            self.assertEqual(gate.check_outcomes(p,n,False)['passed'],504)
+            self.assertEqual(gate.check_outcomes(p,n,False)['passed'],gate.MIN_TESTS-2)
             def swap(rows):
                 a=next(r for r in rows if r.get('outcome')=='SKIP');b=next(r for r in rows if r.get('outcome')=='PASS');a['outcome'],b['outcome']='PASS','SKIP'
             self.evidence(p,False,swap)
@@ -74,6 +74,19 @@ class RC1GateTests(unittest.TestCase):
 
     def test_candidate_identity_consistent(self):
         self.assertEqual(__version__,pkg.VERSION)
-        self.assertEqual((__version__,SCHEMA,WORK_PACKAGE),('0.4.0rc1',5,'WS07'))
-        self.assertEqual((pkg.PACKAGE_STEM,pkg.WORK_PACKAGE,pkg.REVIEW_STATUS),('x509-provisioning-lab_v0.4.0_RC1','WS07_RC1','RELEASE_CANDIDATE'))
-        self.assertIn('version = "0.4.0rc1"',(ROOT/'pyproject.toml').read_text(encoding='utf-8'))
+        self.assertEqual((__version__,SCHEMA,WORK_PACKAGE),('0.4.0rc2',5,'WS07'))
+        self.assertEqual((pkg.PACKAGE_STEM,pkg.WORK_PACKAGE,pkg.REVIEW_STATUS),('x509-provisioning-lab_v0.4.0_RC2','WS07_RC2','RELEASE_CANDIDATE'))
+        self.assertIn('version = "0.4.0rc2"',(ROOT/'pyproject.toml').read_text(encoding='utf-8'))
+
+    def test_rc2_required_ids_cannot_be_replaced_by_equal_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'trace.txt'
+            old=gate.rc1_required_ids();new=gate.required_ids()
+            self.assertEqual(len(old),506);self.assertTrue(old<new)
+            missing=next(iter(sorted(new-old)))
+            def replace_id(rows):
+                for r in rows:
+                    if r['test']==missing:r['test']='test_substitute.not_the_required_test'
+            n=self.evidence(p,alter=replace_id)
+            self.assertEqual(n,gate.MIN_TESTS)
+            with self.assertRaisesRegex(ValueError,'Missing required RC2 test IDs'):gate.check_outcomes(p,n,True)
