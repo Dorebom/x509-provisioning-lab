@@ -1,19 +1,18 @@
 # GitHub release setup
 
+Current final release format: `0.4.0` (WS-07). Follow [Final release and approval procedure](docs/V040_FINAL_RELEASE_ja.md) for the exact gates and commands. Historical v0.3.0 release procedure: [V030_FINAL_RELEASE_ja.md](docs/V030_FINAL_RELEASE_ja.md).
+
 Repository: `Dorebom/x509-provisioning-lab` · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Description:** Local Python X.509 test CA, multi-CA issuance and controlled certificate fault-injection lab.
+Description: Local Python X.509 test CA, multi-CA issuance, controlled certificate faults and simulated certificate lifecycle lab.
 
-**Topics:** `python`, `x509`, `pki`, `cryptography`, `certificates`, `csr`, `testing`, `provisioning`
+Topics: `python`, `x509`, `pki`, `cryptography`, `certificates`, `csr`, `testing`, `provisioning`, `lifecycle`.
 
-**Final tag:** `v0.3.0` (only after the final gates). Optional historical candidate tag: `v0.3.0-rc2`.
+Final tag: `v0.4.0` (only after the final gates).
 
-## Publication requirements
+1. Review publication rights, MIT license attribution, security reporting channel and tracked source for secret exposure. Complete or explicitly approve exceptions for prior G03 administrative items. Record design owner approval of documented observation limits and operating conditions, plus external independent assessment on the exact final diff.
+2. Apply the finalization patch on `release/v0.4.0` from the pinned RC2 commit. Confirm new four matrix jobs and reproducible-release, revision `RELEASE_FINALIZATION`, 535 required IDs, actual three historical source evaluations. Create a PR into `main`; review the complete final diff. After approval merge and run CI on the actual main commit.
+3. Retrieve `x509lab-v0.4.0-validated-source` from the approved main CI. Verify `SOURCE_COMMIT.txt`, `SHA256SUMS`, canonical ZIP, receipt, manifest and all matrix evidence. Preserve the exact bytes. Record independent approval and publication authorization outside the ZIP.
+4. Tag the approved main commit `v0.4.0`, never move an existing tag. Require tag CI all five jobs and verify the tag's source archive bytes against main. Draft the Release; attach the five validated assets (canonical ZIP, receipt, matrix-validation.json, SOURCE_COMMIT.txt, SHA256SUMS). Verify the uploaded files and publish only after gates are satisfied. No automatic publication in CI.
 
-1. Review publication rights, license attribution, security reporting channel, and all tracked files; generated credentials and runtime data must not be tracked.
-2. Close the RC1 archive review with RC2 fix evidence; obtain independent assessment of the final diff. See [RC2 guide](docs/V030_WS06_RC2_ja.md).
-3. Merge the approved changes into `main`. Run the strict matrix on that exact commit; confirm all five jobs, `revision=FINAL`, `work_package=WS-06`, and the actual ZIP/receipt comparison.
-4. Preserve the final `x509lab-v0.3.0-validated-source` CI artifact and the four job logs externally. Confirm its checksum, source commit, final independent approval and publication permission; do not insert final evidence back into the packaged source.
-5. Create annotated tag `v0.3.0` on the approved main commit; create a GitHub Release with the canonical ZIP, receipt, matrix-validation JSON and external checksum list. GitHub's automatic Source code assets are not the canonical ZIP.
-
-Use the detailed [final release procedure](docs/V030_FINAL_RELEASE_ja.md) for commands and abort conditions. The packaging tool does not approve a release; no tag or publication is created by CI.
+A receipt marked `EXTERNAL_APPROVAL_REQUIRED` is final-format build metadata, not a release approval. GitHub's automatic source archives are not the canonical source ZIP. Do not rewrite evidence or substitute an unverified regenerated archive.

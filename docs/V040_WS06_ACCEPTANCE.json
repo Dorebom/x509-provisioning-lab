@@ -1,0 +1,618 @@
+{
+  "schema": "x509lab.ws06-acceptance/v1",
+  "source": "WS-00 v1.0.0 06_Acceptance.md",
+  "interpretation": "Evidence mapping is not a claim of independent acceptance or a separate end-to-end test per LT. Local and matrix evidence must be checked.",
+  "cases": [
+    {
+      "id": "LT-01",
+      "priority": "P0",
+      "requirement": "DUTのみ更新→Peer不変",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_leaf_reuse_and_peer_unchanged",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I01_verified_https_scenario_restart_and_peer_invariance"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-02",
+      "priority": "P0",
+      "requirement": "Peerのみ更新→DUT不変",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_peer_independent"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-03",
+      "priority": "P0",
+      "requirement": "同一鍵→SPKI一致",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_leaf_reuse_and_peer_unchanged",
+        "test_lifecycle_renewal.RenewalTests.test_old_applied_key_distinct_from_latest_predecessor"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-04",
+      "priority": "P0",
+      "requirement": "新鍵→SPKI変更",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_leaf_new_key"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-05",
+      "priority": "P0",
+      "requirement": "外部CSR→鍵非保管・PoP成功",
+      "tests": [
+        "test_lifecycle_scenario.ScenarioTests.test_external_csr_and_trusted_signer",
+        "test_lifecycle_recovery.RecoveryTests.test_external_csr_proof"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": "External CSR proof uses trusted embedded signer, not default launcher or hardware."
+    },
+    {
+      "id": "LT-06",
+      "priority": "P0",
+      "requirement": "CA同一鍵更新→旧Leaf固定",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_issuer_reuse_staged_and_explicit_selection"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-07",
+      "priority": "P0",
+      "requirement": "CA新鍵更新→旧チェーン保持",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_issuer_new_key_and_future_candidate",
+        "test_lifecycle_generation.GenerationTests.test_select_valid_ca_keeps_pinned_leaf"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-08",
+      "priority": "P0",
+      "requirement": "未来CA→旧active維持",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_future_ca_explicit_candidate"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-09",
+      "priority": "P0",
+      "requirement": "Leaf閾値境界→要求成立",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_threshold_boundary"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-10",
+      "priority": "P0",
+      "requirement": "CA独立閾値→Leaf無変更",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_root_and_chain_independent"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-11",
+      "priority": "P0",
+      "requirement": "CA鍵ロック→旧保持",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_ca_locked_retry_delay_and_same_operation"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-12",
+      "priority": "P0",
+      "requirement": "不正CSR→拒否",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_invalid_csr_no_issue",
+        "test_lifecycle_renewal.RenewalTests.test_external_csr_identity_mismatch"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-13",
+      "priority": "P0",
+      "requirement": "要求送信前断→再試行",
+      "tests": [
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I11_before_send_recovery_then_new_explicit_request",
+        "test_lifecycle_renewal.RenewalTests.test_ca_locked_retry_delay_and_same_operation"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": "Pre-send simulated application failure confirmed old set; explicit new renewal permitted. Same-operation issuance retry is covered separately by CA-lock test; actual network failure injection is out of scope."
+    },
+    {
+      "id": "LT-14",
+      "priority": "P0",
+      "requirement": "発行commit後応答消失→同一Set",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_post_commit_loss_replay",
+        "test_lifecycle_renewal.RenewalTests.test_real_process_kill_after_normal_commit"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-15",
+      "priority": "P0",
+      "requirement": "重複要求→同一op",
+      "tests": [
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I03_two_servers_same_key_only_one_issuance"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-16",
+      "priority": "P0",
+      "requirement": "同時要求→片方競合",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_conflicting_parallel_requests_one_issuance",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I04_two_servers_parallel_distinct_keys_and_stale_step"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-17",
+      "priority": "P0",
+      "requirement": "破損証明書→拒否",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_corrupt_artifact_refused"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-18",
+      "priority": "P0",
+      "requirement": "鍵混在→拒否",
+      "tests": [
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I09_mixed_private_key_rejected_before_effect"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": "Semantically mismatched managed key with recomputed fixture file hash; no effect accepted."
+    },
+    {
+      "id": "LT-19",
+      "priority": "P0",
+      "requirement": "issuer混在→拒否",
+      "tests": [
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I10_mixed_intermediate_rejected_before_effect"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": "Semantically mismatched intermediate with recomputed fixture file hash; no effect accepted."
+    },
+    {
+      "id": "LT-20",
+      "priority": "P0",
+      "requirement": "期限異常→拒否",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_future_candidate_refused_before_effect"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-21",
+      "priority": "P0",
+      "requirement": "適用失敗→観測で旧確認",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_no_effect_before_send_confirm_old"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-22",
+      "priority": "P0",
+      "requirement": "正常rollback→旧指紋確認",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_manual_rollback_after_success",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I01_verified_https_scenario_restart_and_peer_invariance"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-23",
+      "priority": "P0",
+      "requirement": "期限切れ旧Set→拒否",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_rollback_expired_leaf_refused"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-24",
+      "priority": "P0",
+      "requirement": "失効旧Leaf→拒否",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_rollback_revoked_leaf_refused"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-25",
+      "priority": "P0",
+      "requirement": "失効旧CA→拒否",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_rollback_revoked_issuer_refused"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-26",
+      "priority": "P0",
+      "requirement": "発行前後強制終了→照合",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_real_process_kill_after_normal_commit",
+        "test_lifecycle_renewal.RenewalTests.test_real_process_kill_before_normal_effect",
+        "test_lifecycle_recovery.RecoveryTests.test_real_process_exit_before_apply_effect",
+        "test_lifecycle_recovery.RecoveryTests.test_real_process_exit_after_apply_effect"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": "Actual separate-process termination plus receipt/effect reconciliation."
+    },
+    {
+      "id": "LT-27",
+      "priority": "P0",
+      "requirement": "適用応答消失→UNKNOWNから照合",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_lost_apply_response_reconcile",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I01_verified_https_scenario_restart_and_peer_invariance"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-28",
+      "priority": "P0",
+      "requirement": "rollback途中終了→照合",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_real_process_exit_after_rollback_effect",
+        "test_lifecycle_recovery.RecoveryTests.test_rollback_loss_and_restart"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-29",
+      "priority": "P0",
+      "requirement": "時刻不可信→停止",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_untrusted_clock_stops_selection",
+        "test_lifecycle_recovery.RecoveryTests.test_invalid_clock_stops_apply",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p03_clock_invalidated_before_apply_commit",
+        "test_lifecycle_rc2_safety.SafetyTests.test_clock_advance_past_expiry_before_apply"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-30",
+      "priority": "P0",
+      "requirement": "他lab参照→拒否",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_cross_lab_normal_object_refused",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I02_real_http_auth_and_opt_in"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-31",
+      "priority": "P0",
+      "requirement": "notBefore/notAfter境界±1秒",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_not_before_and_after_boundaries"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-32",
+      "priority": "P0",
+      "requirement": "Root期限とdirectモード→正しい最短期限",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_direct_mode",
+        "test_lifecycle_generation.GenerationTests.test_root_expiry_and_expired_threshold",
+        "test_lifecycle_generation.GenerationTests.test_root_and_chain_independent"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-33",
+      "priority": "P0",
+      "requirement": "未設定閾値→自動要求なし",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_threshold_unset_and_policy_replay"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-34",
+      "priority": "P0",
+      "requirement": "既存Set登録→明示観測必須",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_register_requires_observation",
+        "test_lifecycle_generation.GenerationTests.test_register_explicit_old_generation",
+        "test_lifecycle_scenario.ScenarioTests.test_simulated_declaration_strict_and_device_persisted",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p02_unregistered_leaf_shared_key_rejected",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p05_unregistered_ca_shared_key_rejected"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-35",
+      "priority": "P0",
+      "requirement": "外部発行・失効→競合検出",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_generation_drift_and_reconcile",
+        "test_lifecycle_generation.GenerationTests.test_revocation_cannot_be_hidden_by_past_clock",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I06_external_normal_renewal_detected_over_https",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p04_status_external_issuance_inside_step",
+        "test_lifecycle_rc2_safety.SafetyTests.test_external_generation_after_mutating_step_receipt",
+        "test_lifecycle_rc2_safety.SafetyTests.test_external_revocation_after_renewal_receipt",
+        "test_lifecycle_rc2_safety.SafetyTests.test_external_issuer_update_during_clock_step",
+        "test_lifecycle_rc2_safety.SafetyTests.test_external_policy_during_activate_after_receipt"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-36",
+      "priority": "P0",
+      "requirement": "漏洩SPKI全世代→拒否",
+      "tests": [
+        "test_lifecycle_renewal.RenewalTests.test_compromised_historical_leaf_key_blocks_reuse",
+        "test_lifecycle_renewal.RenewalTests.test_compromised_historical_issuer_key_blocks_leaf",
+        "test_lifecycle_recovery.RecoveryTests.test_rollback_compromised_shared_key_refused",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p01_active_shared_key_blocks_status_ack_and_allows_recovery",
+        "test_lifecycle_rc2_safety.SafetyTests.test_ca_candidate_and_descendant_chain_share_compromise",
+        "test_lifecycle_rc2_safety.SafetyTests.test_shared_csr_key_across_targets_and_unrelated_control",
+        "test_lifecycle_rc2_safety.SafetyTests.test_superseded_same_key_is_not_compromise",
+        "test_lifecycle_rc2_safety.SafetyTests.test_issuer_candidate_selected_before_compromise_cannot_activate"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-37",
+      "priority": "P0",
+      "requirement": "再送body変更→409",
+      "tests": [
+        "test_lifecycle_scenario.ScenarioTests.test_idempotency_replay_changed_body_or_action",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I03_two_servers_same_key_only_one_issuance"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-38",
+      "priority": "P0",
+      "requirement": "未確認候補へのrollback→拒否",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_rollback_unconfirmed_generation_refused"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-39",
+      "priority": "P0",
+      "requirement": "DB欠落・孤立成果物→停止",
+      "tests": [
+        "test_lifecycle_foundation.Foundation.test_missing_db_never_recreated",
+        "test_v2.V2Tests.test_T22_restart_and_orphan",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I12_lifecycle_missing_db_does_not_disable_normal_fault"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-40",
+      "priority": "P0",
+      "requirement": "イベント時系列・実/疑似時刻保持",
+      "tests": [
+        "test_lifecycle_foundation.Foundation.test_attempt_time_and_event_pagination",
+        "test_lifecycle_generation.GenerationTests.test_clock_and_generation_audit_immutable",
+        "test_lifecycle_scenario.ScenarioTests.test_operation_and_events_no_internal_idempotency"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-41",
+      "priority": "P0",
+      "requirement": "疑似時間変更→正常発行時計不変",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_clock_does_not_change_normal_issuance"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-42",
+      "priority": "P0",
+      "requirement": "障害注入境界→予期した効果だけ",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_no_effect_before_send_confirm_old",
+        "test_lifecycle_recovery.RecoveryTests.test_lost_apply_response_reconcile",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I08_revoked_candidate_cannot_apply",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I01_verified_https_scenario_restart_and_peer_invariance",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p06_clock_invalidated_before_rollback_commit",
+        "test_lifecycle_rc2_safety.SafetyTests.test_clock_revision_changes_before_pending_rollback"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-43",
+      "priority": "P0",
+      "requirement": "PoP replay・古いfence→拒否",
+      "tests": [
+        "test_lifecycle_recovery.RecoveryTests.test_external_csr_wrong_key_or_replayed_signature",
+        "test_lifecycle_recovery.RecoveryTests.test_late_delivery_after_observation_rejected",
+        "test_lifecycle_rc2_safety.SafetyTests.test_p03_clock_invalidated_before_apply_commit"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-44",
+      "priority": "P0",
+      "requirement": "レポート秘密非出力・未実施区別",
+      "tests": [
+        "test_lifecycle_scenario.ScenarioTests.test_no_secret_in_public_journal",
+        "test_lifecycle_scenario.ScenarioTests.test_expected_mismatch_stops_next_step",
+        "test_lifecycle_scenario.ScenarioTests.test_process_exit_during_scenario_step",
+        "test_lifecycle_rc2_safety.SafetyTests.test_same_actor_other_context_reconcile_is_not_step_event",
+        "test_lifecycle_rc2_safety.SafetyTests.test_extra_clock_advance_during_clock_step",
+        "test_lifecycle_rc2_safety.SafetyTests.test_intentional_clock_invalidation_is_valid_negative_scenario"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-45",
+      "priority": "P1",
+      "requirement": "Lifecycle更新前後native TLS（P1）",
+      "tests": [],
+      "additional_gate": null,
+      "coverage": "DEFERRED",
+      "note": "P1 deferred: verified API HTTPS and pre-existing native mTLS regression do not constitute Lifecycle-driven native TLS."
+    },
+    {
+      "id": "LT-46",
+      "priority": "P0",
+      "requirement": "無権限・opt-inなし→拒否",
+      "tests": [
+        "test_lifecycle_scenario.ScenarioTests.test_missing_disabled_and_independent_permissions",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I02_real_http_auth_and_opt_in"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    },
+    {
+      "id": "LT-47",
+      "priority": "P0",
+      "requirement": "異常fixture混入・path/reparse→拒否",
+      "tests": [
+        "test_lifecycle_generation.GenerationTests.test_fault_object_shape_refused",
+        "test_lifecycle_integration.LifecycleIntegrationTests.test_I05_normal_fault_lifecycle_cross_boundary",
+        "test_lifecycle_foundation.Foundation.test_link_and_hardlink",
+        "test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved",
+        "test_hardening.Hardening.test_H12_real_windows_junction_rejected"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": "Linux real symlink and fault isolation covered locally; Windows junctions require matrix evidence."
+    },
+    {
+      "id": "LT-48",
+      "priority": "P0",
+      "requirement": "実v0.3 DB互換→既存履歴保持",
+      "tests": [],
+      "additional_gate": "compatibility",
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": "Actual v0.3.0 and WS-05 source subprocess compatibility, pinned manifests; mandatory separate compatibility gate."
+    },
+    {
+      "id": "LT-49",
+      "priority": "P0",
+      "requirement": "既存285回帰・24 fault維持",
+      "tests": [
+        "test_fault_integration.IntegrationTests.test_01_https_all_24_export_oracles_and_normal_invariance",
+        "test_ws06_integration_gate.WS06GateTests.test_same_test_count_cannot_replace_required_test"
+      ],
+      "additional_gate": "test_inventory,compatibility",
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": "Full regression with exact 285 original and 479 WS-05 test IDs; 24-profile native/HTTPS regressions and historical compatibility."
+    },
+    {
+      "id": "LT-50",
+      "priority": "P0",
+      "requirement": "上限超過・再試行枯渇→安全停止",
+      "tests": [
+        "test_lifecycle_foundation.Foundation.test_target_quota",
+        "test_lifecycle_foundation.Foundation.test_operation_quota",
+        "test_lifecycle_foundation.Foundation.test_attempt_and_transition_quota",
+        "test_lifecycle_renewal.RenewalTests.test_retry_exhausted",
+        "test_lifecycle_scenario.ScenarioTests.test_scenario_validate_limits_and_no_payloads"
+      ],
+      "additional_gate": null,
+      "coverage": "MAPPED_PENDING_LOCAL_AND_MATRIX_VERIFICATION",
+      "note": ""
+    }
+  ]
+}

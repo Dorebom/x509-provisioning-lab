@@ -108,7 +108,7 @@ class Service:
         require(ir['manifest']['root_id']==r['id'],'UNTRUSTED_ISSUER','Intermediate has a different root')
         pki.validate_cert(ic,root,at,ca=True,pathlen=0);check_revoked(ir,at)
         return ir,ic,files,r,root
-    def _new_issuer(self,tx,lab,logical,req,old=None,reuse=False):
+    def _new_issuer(self,tx,lab,logical,req,old=None,reuse=False,*,reuse_source=None):
         at=pki.now();l,r,root,rf=self.root_chain(tx,lab,at)
         require(l['hierarchy']=='intermediate','INVALID_HIERARCHY','Direct lab does not allow intermediate CAs')
         signer=pki.decode_key(rf['ca.key.pem'],self.secrets.root,'root');pki.match_key(signer,root)
@@ -119,8 +119,10 @@ class Service:
             name_text=req.name or logical;name=pki.ca_name(name_text);gen=1
         require(name!=root.subject,'INVALID_ISSUER','Intermediate subject must differ from root')
         if reuse:
-            require(old['revoked_at'] is None,'CERT_REVOKED_LAB','Cannot reuse a revoked CA key',409)
-            oc,of=row_cert(tx,old,'intermediate.cert.pem');key=pki.decode_key(of['ca.key.pem'],self.secrets.intermediate,'intermediate');pki.match_key(key,oc)
+            source=old if reuse_source is None else reuse_source
+            require(source is not None and source['lab']==lab and source['kind']=='issuer' and source['logical']==logical,'INVALID_ISSUER','CA key source mismatch',409)
+            require(source['revoked_at'] is None,'CERT_REVOKED_LAB','Cannot reuse a revoked CA key',409)
+            oc,of=row_cert(tx,source,'intermediate.cert.pem');key=pki.decode_key(of['ca.key.pem'],self.secrets.intermediate,'intermediate');pki.match_key(key,oc)
         else:key=pki.new_key()
         csr=pki.make_csr(key,name);pki.validate_csr(csr,expected_name=name,ca=True)
         start,end,adjust=pki.interval(req,1825*pki.DAY,at,root)
@@ -165,26 +167,34 @@ class Service:
         r=tx.record(id);require(r['kind']=='set','NOT_FOUND','Certificate set not found',404);return r
     def get_set(self,id):
         with self.store.transaction() as tx:return view(self.set_record(tx,id))
+    def _renew_leaf(self,tx,lab,req,*,identity,previous,key_source):
+        """Internal shared renewal logic; callers pin and authorize all rows.
+
+        Identity/key source may be an older applied set; previous must be the
+        latest issued set. Public renew continues to require all three equal.
+        """
+        m=identity['manifest']
+        require(all(r['lab']==lab and r['kind']=='set' and r['logical']==identity['logical'] for r in (identity,previous,key_source)),
+                'NOT_FOUND','Certificate set does not belong to renewal target',404)
+        require(m['key_source']!='csr' or req.key_mode=='csr','CSR_REQUIRED','External identity renewal requires a new CSR')
+        reuse=None
+        if req.key_mode=='reuse':
+            require(key_source['revoked_at'] is None,'CERT_REVOKED_LAB','Cannot reuse a revoked leaf key',409)
+            c,f=row_cert(tx,key_source,'leaf.cert.pem');require('leaf.key.pem' in f,'KEY_NOT_AVAILABLE','External private key not available',409)
+            reuse=pki.decode_key(f['leaf.key.pem'],self.secrets.leaf,'leaf');pki.match_key(reuse,c)
+        vals={k:getattr(req,k) for k in ('validity_seconds','not_before','not_after','backdate_seconds')}
+        if vals['validity_seconds'] is None and vals['not_after'] is None:
+            issued=dt.datetime.fromisoformat(m['issued_at'].replace('Z','+00:00'));rs=dt.datetime.fromisoformat(m['requested_not_before'].replace('Z','+00:00'));re=dt.datetime.fromisoformat(m['requested_not_after'].replace('Z','+00:00'))
+            vals['validity_seconds']=max(1,int((re-max(issued,rs)).total_seconds()))
+        new=Issue(subject_id=m['subject_id'],issuer_id=req.issuer_id or m['issuer_id'],issuer_generation_id=req.issuer_generation_id,role=m['role'],kind=m['kind'],key_source='csr' if req.key_mode=='csr' else 'generate',subject=None,san=m['san'],csr_pem=req.csr_pem,csr_der_b64=req.csr_der_b64,**vals)
+        return self._issue(tx,lab,new,previous=previous,reuse_key=reuse,exact_subject=ExactSubject(**m['subject']))
+
     def renew(self,id,req,actor='local',idem=None):
         lab=self.get_set(id)['lab_id']
         def op(tx):
-            old=self.set_record(tx,id);m=old['manifest'];latest=tx.latest(lab,'set',old['logical'])
+            old=self.set_record(tx,id);latest=tx.latest(lab,'set',old['logical'])
             require(latest['id']==id,'NOT_LATEST_GENERATION','Renew the latest certificate set generation',409)
-            require(m['key_source']!='csr' or req.key_mode=='csr','CSR_REQUIRED','External identity renewal requires a new CSR')
-            reuse=None
-            if req.key_mode=='reuse':
-                require(old['revoked_at'] is None,'CERT_REVOKED_LAB','Cannot reuse a revoked leaf key',409)
-                c,f=row_cert(tx,old,'leaf.cert.pem');require('leaf.key.pem' in f,'KEY_NOT_AVAILABLE','External private key not available',409)
-                reuse=pki.decode_key(f['leaf.key.pem'],self.secrets.leaf,'leaf');pki.match_key(reuse,c)
-            vals={k:getattr(req,k) for k in ('validity_seconds','not_before','not_after','backdate_seconds')}
-            # If no new validity was requested, retain the originally requested lifetime (rather than a truncated lifetime).
-            if vals['validity_seconds'] is None and vals['not_after'] is None:
-                issued=dt.datetime.fromisoformat(m['issued_at'].replace('Z','+00:00'));rs=dt.datetime.fromisoformat(m['requested_not_before'].replace('Z','+00:00'));re=dt.datetime.fromisoformat(m['requested_not_after'].replace('Z','+00:00'))
-                vals['validity_seconds']=max(1,int((re-max(issued,rs)).total_seconds()))
-            new=Issue(subject_id=m['subject_id'],issuer_id=req.issuer_id or m['issuer_id'],issuer_generation_id=req.issuer_generation_id,role=m['role'],kind=m['kind'],key_source='csr' if req.key_mode=='csr' else 'generate',subject=None,san=m['san'],csr_pem=req.csr_pem,csr_der_b64=req.csr_der_b64,**vals)
-            # Only the internal renewal path uses exact persisted DN values.
-            # _issue validates the new CSR against those values before signing.
-            return self._issue(tx,lab,new,previous=old,reuse_key=reuse,exact_subject=ExactSubject(**m['subject']))
+            return self._renew_leaf(tx,lab,req,identity=old,previous=old,key_source=old)
         return self.mutate(actor,lab,'renew:'+id,req,idem,op)
     def _verify(self,tx,r,req):
         require(not req.time_untrusted,'TIME_UNTRUSTED','No trusted validation time',409)

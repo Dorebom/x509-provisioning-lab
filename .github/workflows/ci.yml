@@ -11,9 +11,11 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -33,17 +35,17 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Run integration and regression tests (strict skip gate)
         shell: pwsh
-        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-ws06-final')
+        run: python scripts/run_integration_ci.py --require-real-symlinks --out-dir (Join-Path $env:RUNNER_TEMP 'x509lab-v040-ws07-final') --source-commit $env:GITHUB_SHA
       - name: Upload matrix job evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: x509lab-ws06-final-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: x509lab-v040-ws07-final-${{ matrix.os }}-py${{ matrix.python-version }}
           path: |
-            ${{ runner.temp }}/x509lab-ws06-final/*.txt
-            ${{ runner.temp }}/x509lab-ws06-final/integration-ci.json
-            ${{ runner.temp }}/x509lab-ws06-final/*_SOURCE.zip
-            ${{ runner.temp }}/x509lab-ws06-final/*_SOURCE_RECEIPT.json
+            ${{ runner.temp }}/x509lab-v040-ws07-final/*.txt
+            ${{ runner.temp }}/x509lab-v040-ws07-final/integration-ci.json
+            ${{ runner.temp }}/x509lab-v040-ws07-final/*_SOURCE.zip
+            ${{ runner.temp }}/x509lab-v040-ws07-final/*_SOURCE_RECEIPT.json
           if-no-files-found: error
 
   reproducible-release:
@@ -56,22 +58,22 @@ jobs:
           python-version: '3.13'
       - uses: actions/download-artifact@v4
         with:
-          pattern: x509lab-ws06-final-*
+          pattern: x509lab-v040-ws07-final-*
           path: ${{ runner.temp }}/matrix-evidence
       - name: Compare and verify actual canonical ZIPs across all four environments
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/validated-source"
-          python scripts/check_release_matrix.py "$RUNNER_TEMP/matrix-evidence" | tee "$RUNNER_TEMP/validated-source/matrix-validation.json"
-          cp "$RUNNER_TEMP/matrix-evidence/x509lab-ws06-final-ubuntu-latest-py3.13/"*_SOURCE.zip "$RUNNER_TEMP/validated-source/"
-          cp "$RUNNER_TEMP/matrix-evidence/x509lab-ws06-final-ubuntu-latest-py3.13/"*_SOURCE_RECEIPT.json "$RUNNER_TEMP/validated-source/"
+          python scripts/check_release_matrix.py "$RUNNER_TEMP/matrix-evidence" "$GITHUB_SHA" | tee "$RUNNER_TEMP/validated-source/matrix-validation.json"
+          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws07-final-ubuntu-latest-py3.13/"*_SOURCE.zip "$RUNNER_TEMP/validated-source/"
+          cp "$RUNNER_TEMP/matrix-evidence/x509lab-v040-ws07-final-ubuntu-latest-py3.13/"*_SOURCE_RECEIPT.json "$RUNNER_TEMP/validated-source/"
           cd "$RUNNER_TEMP/validated-source"
-          sha256sum *_SOURCE.zip *_SOURCE_RECEIPT.json matrix-validation.json > SHA256SUMS
           printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT.txt
-      - name: Upload validated final-format source package (not publication approval)
+          sha256sum *_SOURCE.zip *_SOURCE_RECEIPT.json matrix-validation.json SOURCE_COMMIT.txt > SHA256SUMS
+      - name: Upload validated final source package (not publication approval)
         uses: actions/upload-artifact@v4
         with:
-          name: x509lab-v0.3.0-validated-source
+          name: x509lab-v0.4.0-validated-source
           path: ${{ runner.temp }}/validated-source/
           if-no-files-found: error

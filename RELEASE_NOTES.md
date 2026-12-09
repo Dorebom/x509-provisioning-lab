@@ -1,5 +1,88 @@
 # Release notes
 
+## v0.4.0 — Certificate Lifecycle Lab (final release format)
+
+- Retain RC2 certificate issuance, validity, simulated application, rollback, scenario safety and Fault Store behavior; Normal/Fault/Lifecycle schemas 2/1/5 are unchanged. Runtime version `0.4.0`.
+- Incorporate RC2 assessment: clarify stored device health vs fresh target effective health, the non-atomic Normal/Lifecycle observation boundary (including the final step), and the required isolated-lab / external-writer operating conditions.
+- Preserve 532 RC2 test IDs, add 3 final release gate tests (535 cumulative); require actual pinned v0.3.0, WS-05 and RC2 compatibility, individual test outcomes, exact platform skips, 10 real link checks and commit-bound four-environment archive comparison.
+- Canonical source `x509-provisioning-lab_v0.4.0_SOURCE.zip`; receipt `WS07_FINAL` / `EXTERNAL_APPROVAL_REQUIRED` / `TEST_ONLY`. Final-build validation and external release approvals remain separate. See [final release and approval procedure](docs/V040_FINAL_RELEASE_ja.md).
+- Native Lifecycle TLS (P1), multi-DUT management (P2), real-device integration and production CA use remain outside this release.
+
+## v0.4.0rc2 — Lifecycle Safety & Scenario Integrity Hardening
+
+- IA-R01: evaluate all lab-local recorded key/CA compromises by SPKI in validated snapshots; reject impacted registration, acknowledgment, selection and ordinary renewal; retain historical Normal data and administrator fresh-key recovery.
+- IA-R02: require trusted pinned evaluation clock inside the simulated device write transaction, including apply and rollback delivery.
+- IA-R03: verify per-action Normal and Lifecycle changes, operation/clock receipts and committed-event attribution; stop ambiguous or external drift as UNKNOWN. Normal and Lifecycle remain separate transaction boundaries.
+- Fix the Fault Store sidecar validation race found in the first RC2 regression run; retain required file and link checks.
+- Preserve the original 506 test IDs and add 26 tests (532 total); same DB schemas and release gates. Runtime `0.4.0rc2`, candidate only. See [RC2 assessment and release guide](docs/V040_WS07_RC2_ja.md).
+
+## v0.4.0rc1 — Certificate Lifecycle Lab (WS-07 candidate)
+
+- Retain WS-06 FIX01 runtime functionality and Normal/Fault/Lifecycle schemas 2/1/5; update version and readiness stage only.
+- Refresh bilingual READMEs, security guidance and release procedures.
+- Require all 506 pinned test IDs, per-test outcomes, exact platform skip IDs, acceptance mapping, historical compatibility and actual four-platform canonical ZIP comparison. Bind each CI job to the checkout SHA and checksum the exported source-commit file.
+- Candidate package: `x509-provisioning-lab_v0.4.0_RC1_SOURCE.zip`; `RELEASE_CANDIDATE`. Independent approval and final publication remain external. Native lifecycle TLS (P1) and multi-DUT (P2) are deferred. See [RC1 assessment and publication guide](docs/V040_WS07_RC1_ja.md).
+
+## v0.4.0.dev6 — WS-06 FIX01 SQLite Journal Concurrency Hardening (development)
+
+- Inspect each SQLite sidecar with one non-following leaf stat; tolerate only optional sidecar disappearance, while retaining parent/link/reparse/hardlink/regular-file checks and strict main DB checks.
+- Add seven deterministic regression cases (501 cumulative), including real SQLite journal disappearance during a scenario renewal. Parallel scenario tests now assert the step outcome and emit bounded public diagnostic codes.
+- Require original 494 IDs and seven FIX01 IDs, real sidecar link checks, actual historical compatibility and exact archives across all four environments. Runtime version and Normal/Fault/Lifecycle DB schemas unchanged. See [FIX01](docs/V040_WS06_FIX01_ja.md).
+
+## v0.4.0.dev6 — WS-06 Integration & Compatibility (development)
+
+- Add 12 real localhost HTTP(S) integration cases and 3 evidence-gate tests (494 cumulative); validate 285 original and 479 prior test IDs, exact progress, strict skips and real links.
+- Run actual pinned v0.3.0 and WS-05 sources in separate processes; verify 24 historical fault runs, 48 public bundles, 48 audited private exports and interrupted scenario continuation with preserved receipts. Require actual compatibility evidence in each CI job.
+- Runtime version/readiness stage updated; Normal/Fault/Lifecycle schemas unchanged (2/1/5). No new production operation behavior. Native Lifecycle-driven TLS remains P1 deferred. [WS-06 verification](docs/V040_WS06_ja.md).
+
+## v0.4.0.dev5 — WS-05 Scenario Lab & API (development)
+
+- Opt-in authenticated Lifecycle REST API and trusted local CLI using the same typed operation facade and durable idempotency journal. Read-only status, clocks, policies, explicit registration and selected issuer, issuance, simulated activation, reconciliation, rollback and operation events.
+- Immutable bounded scenarios, explicitly advanced runs, expected-versus-actual evidence, PASS/FAIL/UNKNOWN/NOT_RUN distinctions; no automatic redispatch after interruption. Simulated DUT evidence is not real hardware attestation.
+- Checked additive Lifecycle schema 1/2/3/4 to 5 migration; Normal 2 and Fault 1 unchanged. No arbitrary scripts, network destinations or credentials in recipes. Direct external CSR needs a trusted embedded signer for proof after issuance.
+- 32 added tests (479 cumulative); development build only. Four-environment CI and independent assessment remain required. [WS-05 guide](docs/V040_WS05_ja.md).
+
+## v0.4.0.dev4 — WS-04 FIX01 (CI timeout & diagnostics)
+
+- Windows test subprocess budget increased from 600 to 1200 seconds; Linux remains 600 seconds. Matrix job timeout is 30 minutes.
+- Preserve strict skip/link/manifest/archive gates; never pass a timed-out or incomplete suite.
+- Record per-test START/FINISH and elapsed duration in `test-progress.txt`, including last active test and ten slowest completed tests in `integration-ci.json`.
+- 6 added diagnostics regression tests (447 cumulative). Runtime, database schemas and lifecycle contracts unchanged.
+- Development build only; Windows confirmation and four-environment reproducibility remain required.
+
+
+## v0.4.0.dev4 — WS-04 Failure & Rollback Engine (development)
+
+- Add simulated Leaf application and explicit old/new/unknown reconciliation with durable fencing and fresh P-256 challenge proof; do not infer application from issuance.
+- Add guarded historical Leaf/issuer rollback, opt-in automatic rollback on positively observed failure, staged candidate discard, and explicit administrator fresh-key recovery renewal / offline no-receipt issuance abandonment.
+- Checked Lifecycle schema 1/2/3 to 4 migration; Normal schema 2, Fault schema 1, Normal API, and Fault Generator unchanged. Test-only in-process operations; readiness only over HTTP/CLI.
+- 40 new tests (441 cumulative), including actual process exit around apply/rollback boundaries. Four-environment CI and external review still required. See [WS-04](docs/V040_WS04_ja.md).
+
+## v0.4.0.dev3 — WS-03 Certificate Renewal Engine (development)
+
+- Add trusted, scoped Leaf/intermediate renewal with fixed predecessor, active key source, pinned issuer object, durable operation ID and Normal idempotency receipt. Stage without device application; explicit local issuer selection can complete CA renewal.
+- Persist dispatch and bounded retry state, reject known compromised SPKI chains, reconcile committed receipts after interruption without automatic ambiguous redispatch.
+- Checked Lifecycle schema 1/2 to 3 migration; Normal schema 2, Fault schema 1, normal public API contracts and generator unchanged.
+- 39 new tests (401 cumulative), including actual child-process termination before signing and after Normal commit. Four-environment CI and external review still required. See [WS-03](docs/V040_WS03_ja.md).
+
+## v0.4.0.dev2 — WS-02 Validity & Generation Management (development)
+
+- Add read-only X.509 validity snapshots, per-target thresholds, bounded isolated evaluation clocks, explicit simulated initial registration, candidate and active issuer selection, drift detection and acknowledgment.
+- Transactionally migrate the exact healthy Lifecycle schema 1 to 2 without rewriting existing journal rows. Normal schema 2 and Fault schema 1 unchanged.
+- All new mutations are trusted in-process only and scoped; no device writes, issuance/renewal orchestration, proof of possession or rollback. CI requires 362 tests and WS-02 evidence. See [WS-02](docs/V040_WS02_ja.md).
+
+## v0.4.0.dev1 — WS-01 FIX01 (development)
+
+- Fix Windows test fixture SQLite connection lifetime; transaction context alone does not close the database handle.
+- Add deterministic connection-closure assertions and a retained-reference regression test for normal access and schema rejection (321 cumulative tests).
+- Keep all runtime code and database schemas unchanged. Require FIX01 evidence in the existing four-environment gate.
+
+## v0.4.0.dev1 — WS-01 Lifecycle Foundation (development)
+
+- Independent lifecycle metadata database (schema 1), explicit opt-in, strict scoped authorization, transactional intent and append-only journal.
+- Readiness API/CLI only; no issuance, installation, or rollback execution. Normal/Fault contracts and schemas retained.
+- Development-only archive and four-environment gate; not publication approval. See [WS-01](docs/V040_WS01_ja.md).
+
 ## v0.3.0 — Certificate Fault Injection Lab
 
 Final-format release build; publication is gated by the final commit CI and independent approval (see the [release procedure](docs/V030_FINAL_RELEASE_ja.md)).

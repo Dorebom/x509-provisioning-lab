@@ -40,6 +40,9 @@ def main(argv=None):
     from ..fault.cli import add_commands,execute,COMMANDS as FAULT_COMMANDS
     from ..fault.scope import fault_enabled
     add_commands(sub)
+    from ..lifecycle.scope import lifecycle_enabled, LifecycleScope
+    from ..lifecycle.cli import add_commands as add_lifecycle_commands
+    add_lifecycle_commands(sub)
     s=sub.add_parser('serve',help='Run authenticated REST API');s.add_argument('--host',default='127.0.0.1');s.add_argument('--port',type=int,default=8000);s.add_argument('--allow-lan',action='store_true');s.add_argument('--tls-cert',type=Path);s.add_argument('--tls-key',type=Path)
     a=p.parse_args(argv)
     try:
@@ -52,8 +55,15 @@ def main(argv=None):
                 require(a.allow_lan and a.tls_cert and a.tls_key,'LAN_TLS_REQUIRED','Non-loopback requires --allow-lan and TLS certificate/key')
             access=Access.from_env()
             enabled=fault_enabled(os.environ.get('X509LAB_ENABLE_FAULTS'))
-            uvicorn.run(create_app(Service(repository(),Secrets.from_env()),access,fault_mode=enabled),host=a.host,port=a.port,ssl_certfile=str(a.tls_cert) if a.tls_cert else None,ssl_keyfile=str(a.tls_key) if a.tls_key else None,access_log=False,proxy_headers=False,log_level='warning')
+            uvicorn.run(create_app(Service(repository(),Secrets.from_env()),access,fault_mode=enabled,lifecycle_mode=lifecycle_enabled(os.environ.get('X509LAB_ENABLE_LIFECYCLE'))),host=a.host,port=a.port,ssl_certfile=str(a.tls_cert) if a.tls_cert else None,ssl_keyfile=str(a.tls_key) if a.tls_key else None,access_log=False,proxy_headers=False,log_level='warning')
             return 0
+        if a.command=='lifecycle':
+            from ..lifecycle.gateway import LifecycleGateway
+            enabled=lifecycle_enabled(os.environ.get('X509LAB_ENABLE_LIFECYCLE'))
+            require(enabled,'LC_DISABLED','Lifecycle mode is disabled',403)
+            from ..lifecycle.cli import execute as execute_lifecycle
+            data=execute_lifecycle(a,LifecycleGateway(Service(repository(),Secrets.from_env()),enabled=enabled))
+            print(json.dumps({'status':'PASS','test_only':True,'result':data}));return 0
         if a.command in FAULT_COMMANDS:
             require(fault_enabled(os.environ.get('X509LAB_ENABLE_FAULTS')),'FAULT_MODE_DISABLED','Fault mode is disabled',403)
             data=execute(a,Service(repository(),Secrets.from_env()),source_root()/'artifacts')

@@ -142,6 +142,73 @@ class FaultStoreTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=6) as ex:runs=list(ex.map(lambda _:self.publish(sc,idem='parallel',candidate=c),range(6)))
         self.assertEqual(len({r['fault_run_id'] for r in runs}),1);self.assertEqual(self.fault_counts(),(1,1,2,2));self.assertEqual(len(list(self.store.objects.iterdir())),1)
         self.assertEqual(self.normal_snapshot(),before);self.assertEqual(self.s.readiness(ADMIN)['status'],'OK')
+    def test_rc2_fault_real_journal_disappears_during_validation(self):
+        from x509_provisioning_lab.fault import store
+        self.scenario();journal=Path(str(self.store.db)+'-journal');original=store._regular
+        for commit in (False,True):
+            with self.subTest(commit=commit), closing(sqlite3.connect(self.store.db,isolation_level=None,timeout=30)) as writer:
+                self.assertEqual(writer.execute('PRAGMA journal_mode=DELETE').fetchone()[0].lower(),'delete')
+                writer.execute('BEGIN IMMEDIATE');writer.execute("UPDATE audit SET actor='fixture-review'")
+                self.assertTrue(journal.is_file());seen=[]
+                def finish(path,*args,**kwargs):
+                    if path==journal and not seen:
+                        self.assertTrue(journal.is_file());(writer.commit if commit else writer.rollback)()
+                        self.assertFalse(journal.exists());seen.append(True)
+                    return original(path,*args,**kwargs)
+                with patch.object(store,'_regular',finish):
+                    with self.store._connect() as c:self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],1)
+                self.assertEqual(seen,[True])
+            self.store.check_integrity()
+
+    def test_rc2_fault_sidecar_real_and_dangling_links_refused(self):
+        from link_test_support import redirected_file
+        def check():
+            with self.assertRaises(LabError) as cm:
+                with self.store._connect():self.fail('Unsafe fault sidecar opened')
+            self.assertEqual(cm.exception.code,'UNSAFE_PATH')
+        for suffix in ('journal','wal','shm'):
+            p=Path(str(self.store.db)+'-'+suffix);p.write_bytes(b'test-only-sidecar')
+            try:
+                with redirected_file(p,self.tmp.name,'test_fault_sidecar_'+suffix) as mode:
+                    check()
+                    if mode=='file_symlink':
+                        target=p.resolve(strict=True);spare=target.with_name('temporarily-absent');target.rename(spare)
+                        try:self.assertTrue(p.is_symlink());self.assertFalse(p.exists());check()
+                        finally:spare.rename(target)
+            finally:p.unlink()
+        self.store.check_integrity()
+
+    def test_rc2_fault_sidecar_file_types_io_and_missing_db(self):
+        from types import SimpleNamespace
+        import errno
+        def check(code):
+            with self.assertRaises(LabError) as cm:
+                with self.store._connect():self.fail('Unsafe fault repository opened')
+            self.assertEqual(cm.exception.code,code)
+        target=Path(self.tmp.name)/'sidecar-target';target.write_bytes(b'test-only-sidecar')
+        original=Path.lstat
+        for suffix in ('journal','wal','shm'):
+            p=Path(str(self.store.db)+'-'+suffix)
+            os.link(target,p)
+            try:check('FAULT_ARTIFACT_CORRUPT')
+            finally:p.unlink()
+            p.mkdir()
+            try:check('FAULT_ARTIFACT_CORRUPT')
+            finally:p.rmdir()
+            p.write_bytes(b'test-only-sidecar');info=original(p)
+            def marked(path,*args,**kwargs):
+                if path==p:return SimpleNamespace(st_mode=info.st_mode,st_nlink=info.st_nlink,st_file_attributes=0x400)
+                return original(path,*args,**kwargs)
+            try:
+                with patch.object(Path,'lstat',marked):check('UNSAFE_PATH')
+            finally:p.unlink()
+            for error in (PermissionError(errno.EACCES,'access denied'),OSError(errno.EIO,'I/O failure')):
+                def broken(path,*args,**kwargs):
+                    if path==p:raise error
+                    return original(path,*args,**kwargs)
+                with patch.object(Path,'lstat',broken):check('FAULT_NOT_READY')
+        self.store.check_integrity();self.store.db.unlink();check('FAULT_NOT_READY');self.assertFalse(self.store.db.exists())
+
     def test_reruns_and_fixed_timestamp(self):
         sc=self.scenario(reference_time={'mode':'fixed','at':'2026-12-06T12:00:00+09:00'});a=self.publish(sc,idem='one');b=self.publish(sc,idem='two')
         self.assertNotEqual(a['fault_run_id'],b['fault_run_id']);self.assertEqual(a['reference_at'],'2026-12-06T03:00:00Z');self.assertEqual(a['reference_at'],b['reference_at']);self.assertEqual(a['sources'],b['sources']);self.assertEqual(self.s.replay_run(OP,'lab',sc['scenario_id'],idem='one'),a)

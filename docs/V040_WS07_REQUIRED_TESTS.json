@@ -1,0 +1,12 @@
+{
+  "schema": "x509lab.ws07-test-inventory/v1",
+  "baseline_commit": "288c647fd2d38430b8be2d3677a22bfe2ec7cbc2",
+  "baseline_required": 501,
+  "added_tests": [
+    "test_ws07_release_gate.RC1GateTests.test_progress_rejects_failed_or_missing_outcome",
+    "test_ws07_release_gate.RC1GateTests.test_progress_requires_exact_skip_ids",
+    "test_ws07_release_gate.RC1GateTests.test_acceptance_requires_all_p0_and_known_ids",
+    "test_ws07_release_gate.RC1GateTests.test_commit_provenance_rejects_wrong_or_missing_sha",
+    "test_ws07_release_gate.RC1GateTests.test_candidate_identity_consistent"
+  ]
+}
