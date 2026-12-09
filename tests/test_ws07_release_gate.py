@@ -74,9 +74,9 @@ class RC1GateTests(unittest.TestCase):
 
     def test_candidate_identity_consistent(self):
         self.assertEqual(__version__,pkg.VERSION)
-        self.assertEqual((__version__,SCHEMA,WORK_PACKAGE),('0.4.0',5,'WS07'))
-        self.assertEqual((pkg.PACKAGE_STEM,pkg.WORK_PACKAGE,pkg.REVIEW_STATUS),('x509-provisioning-lab_v0.4.0','WS07_FINAL','EXTERNAL_APPROVAL_REQUIRED'))
-        self.assertIn('version = "0.4.0"',(ROOT/'pyproject.toml').read_text(encoding='utf-8'))
+        self.assertEqual((__version__,SCHEMA,WORK_PACKAGE),('0.4.1',5,'WS07'))
+        self.assertEqual((pkg.PACKAGE_STEM,pkg.WORK_PACKAGE,pkg.REVIEW_STATUS),('x509-provisioning-lab_v0.4.1','WS07_V041_FIX','EXTERNAL_APPROVAL_REQUIRED'))
+        self.assertIn('version = "0.4.1"',(ROOT/'pyproject.toml').read_text(encoding='utf-8'))
 
     def test_rc2_required_ids_cannot_be_replaced_by_equal_count(self):
         with tempfile.TemporaryDirectory() as d:

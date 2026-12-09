@@ -37,45 +37,55 @@ def run_with_progress(suite, path: Path, *, stream=None):
             trace.flush()
 
         class TimedResult(unittest.TextTestResult):
+            # Monotonic aggregation: a later subtest skip or failure cannot
+            # erase a more severe outcome. Missing callbacks still fail closed.
+            _priority = {'PASS': 0, 'SKIP': 1, 'EXPECTED_FAILURE': 2,
+                         'UNEXPECTED_SUCCESS': 3, 'FAIL': 4, 'ERROR': 5}
+            _outcome = None
+
+            def _record(self, outcome):
+                if self._outcome is None or self._priority[outcome] > self._priority[self._outcome]:
+                    self._outcome = outcome
+
             def startTest(self, test):
                 self._started = time.monotonic()
-                self._outcome = 'ERROR'  # Fail closed if no result callback occurs.
+                self._outcome = None
                 emit({'event': 'START', 'test': test.id()})
                 super().startTest(test)
 
             def addSuccess(self, test):
-                self._outcome = 'PASS'
+                self._record('PASS')
                 super().addSuccess(test)
 
             def addFailure(self, test, err):
-                self._outcome = 'FAIL'
+                self._record('FAIL')
                 super().addFailure(test, err)
 
             def addError(self, test, err):
-                self._outcome = 'ERROR'
+                self._record('ERROR')
                 super().addError(test, err)
 
             def addSkip(self, test, reason):
-                self._outcome = 'SKIP'
+                self._record('SKIP')
                 super().addSkip(test, reason)
 
             def addExpectedFailure(self, test, err):
-                self._outcome = 'EXPECTED_FAILURE'
+                self._record('EXPECTED_FAILURE')
                 super().addExpectedFailure(test, err)
 
             def addUnexpectedSuccess(self, test):
-                self._outcome = 'UNEXPECTED_SUCCESS'
+                self._record('UNEXPECTED_SUCCESS')
                 super().addUnexpectedSuccess(test)
 
             def addSubTest(self, test, subtest, err):
                 if err is not None:
-                    self._outcome = 'FAIL' if issubclass(err[0], test.failureException) else 'ERROR'
+                    self._record('FAIL' if issubclass(err[0], test.failureException) else 'ERROR')
                 super().addSubTest(test, subtest, err)
 
             def stopTest(self, test):
                 elapsed = round(time.monotonic() - self._started, 6)
                 super().stopTest(test)
-                emit({'event': 'FINISH', 'test': test.id(), 'seconds': elapsed, 'outcome': self._outcome})
+                emit({'event': 'FINISH', 'test': test.id(), 'seconds': elapsed, 'outcome': self._outcome or 'ERROR'})
 
         kwargs = {'verbosity': 2, 'resultclass': TimedResult}
         if stream is not None:

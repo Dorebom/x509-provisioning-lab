@@ -13,10 +13,10 @@ import check_release_matrix as matrix
 
 class FinalGateTests(unittest.TestCase):
     def test_final_inventory_retains_rc2_and_requires_added_ids(self):
-        old=ws07_gate.rc2_required_ids();new=ws07_gate.required_ids()
+        old=ws07_gate.rc2_required_ids();new=ws07_gate.v040_required_ids()
         self.assertEqual(len(old),532);self.assertEqual(len(new),535);self.assertTrue(old<new)
         missing=sorted(new-old)[0]
-        ids=sorted((new-{missing})|{'test_substitute.not_final'})
+        ids=sorted((ws07_gate.required_ids()-{missing})|{'test_substitute.not_final'})
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'progress.txt'
             p.write_text(''.join(json.dumps({'event':'START','test':t})+'\n'+json.dumps({'event':'FINISH','test':t,'seconds':0.1,'outcome':'PASS'})+'\n' for t in ids),encoding='utf-8')

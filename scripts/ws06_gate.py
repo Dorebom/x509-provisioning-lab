@@ -15,6 +15,7 @@ BASELINES={
     'v030':{'commit':'cddf11a22e0cb08a417dde63d24309d08d851f7a','manifest':'e6507765cef92eca75fcfe154479dd5ce9de58e06ad0c03e6b9a492e85fc1fa0','version':'0.3.0'},
     'ws05':{'commit':'ac8d96245be53f691f28d4ed9f047a4ab6ee84d7','manifest':'b80c82dabe3b8a044b6afe172dcc8c245758b767c98e0b2741fd1a194ed11958','version':'0.4.0.dev5'},
     'rc2':{'commit':'51361d06ace32d69ae084dd02a809d33a87d2ea8','manifest':'b5dda3258e07a5a8317af12d6d11a73e13f610cdab21861007dc9777075e7b09','version':'0.4.0rc2'},
+    'v040':{'commit':'9fad991adef4dd80e30a285f246eab287fab354a','manifest':'f181c2fe47225a4b4127b91f3709ec068060bf42d90c165b46be4cc895c83aa7','version':'0.4.0'},
 }
 
 
@@ -44,7 +45,7 @@ def check_inventory(path,total):
 
 def check_compatibility(r):
     a=r['v030'];b=r['ws05']
-    if not (r['schema']=='x509lab.ws07-final-compatibility/v1' and r['status']=='PASS' and r['baselines']==BASELINES and a['status']=='PASS'
+    if not (r['schema']=='x509lab.v041-compatibility/v1' and r['status']=='PASS' and r['baselines']==BASELINES and a['status']=='PASS'
             and a['source']=='v0.3.0 actual source' and a['target']=='WS-07'
             and a['runs_replayed_and_inspected']==24 and a['public_bundles_verified']==48 and a['private_exports_verified_and_audited']==48
             and a['old_private_export_audit_rows_retained']==48 and a['normal_schema']==2 and a['fault_schema']==1
@@ -62,4 +63,13 @@ def check_compatibility(r):
             and type(c.get('normal_files_preserved_before_resume')) is int and c['normal_files_preserved_before_resume']>=22
             and c.get('historical_receipt_replay') is True and c.get('resumed_report')=='PASS' and c.get('rollback') is True):
         raise ValueError('Incomplete or wrong RC2 compatibility evidence')
+    d=r.get('v040')
+    if not (isinstance(d,dict) and d.get('source_version')==BASELINES['v040']['version']
+            and d.get('target_version')==VERSION and d.get('schema')==5
+            and d.get('tables_preserved_before_resume')==20
+            and type(d.get('rows_preserved_before_resume')) is int and d['rows_preserved_before_resume']>=48
+            and type(d.get('normal_files_preserved_before_resume')) is int and d['normal_files_preserved_before_resume']>=22
+            and d.get('historical_receipt_replay') is True and d.get('resumed_report')=='PASS' and d.get('rollback') is True
+            and d.get('init_lock_created') is True):
+        raise ValueError('Incomplete or wrong v0.4.0 compatibility evidence')
     return r

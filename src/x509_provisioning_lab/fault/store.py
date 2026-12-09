@@ -211,7 +211,7 @@ class FaultStore:
         self.artifacts=_guard(artifacts)
         require(self.artifacts.is_dir(),'ARTIFACTS_DIRECTORY_UNAVAILABLE','Expected real artifacts directory')
         # Do not allow an alternate normal or fault repository as the parent.
-        require(not any(p.name.casefold().rstrip(' .') in ('v2-repository','fault-repository','lifecycle-repository','exports') for p in (self.artifacts,*self.artifacts.parents)),
+        require(not any(p.name.casefold().rstrip(' .') in ('v2-repository','fault-repository','lifecycle-repository','lifecycle-repository.init.lock','exports') for p in (self.artifacts,*self.artifacts.parents)),
                 'UNSAFE_PATH','Fault repository cannot be nested in a reserved repository')
         self.base=_guard(self.artifacts/REPOSITORY_NAME);self.db=self.base/DB_NAME;self.objects=self.base/'objects'
         self.limits=limits or FaultLimits()
