@@ -1,0 +1,31 @@
+{
+  "schema": "x509lab.ws00-approval/v1",
+  "baseline_commit": "b94984006b0449c09e8da2fb9429f16a41059898",
+  "revision": "1.1.0",
+  "date": "2026-12-09",
+  "approved_by": "project owner (user in ChatGPT)",
+  "decisions": {
+    "D-CM01": "MQTT P1",
+    "D-CM02": "loopback P0 / isolated LAN P1",
+    "D-CM07": "ChatGPT technical review + user owner approval; external human review no longer required for v0.5.0+",
+    "D-CM09": "EX-CM-001 temporary exception; close BC-01..05 before formal release"
+  },
+  "other_recommended_decisions": "approved with WS-00 design",
+  "exceptions": [
+    {
+      "id": "EX-CM-001",
+      "items": [
+        "BC-01",
+        "BC-02",
+        "BC-03",
+        "BC-04",
+        "BC-05"
+      ],
+      "status": "OPEN",
+      "deadline": "before v0.5.0 publication",
+      "owner": "maintainer / project owner"
+    }
+  ],
+  "ws01_start": "GO",
+  "publication": "NOT_APPROVED"
+}

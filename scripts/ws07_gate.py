@@ -10,8 +10,8 @@ else:
     from ws06_gate import inventory, check_inventory
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
-MIN_TESTS=555
-REVISION='RELEASE_QUALITY_INIT_FIX'
+MIN_TESTS=585
+REVISION='COMMUNICATION_FOUNDATION'
 JUNCTION_IDS={
     'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
     'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
@@ -52,16 +52,27 @@ def v040_required_ids():
         raise ValueError('Invalid final test inventory')
     return old|set(ids)
 
-def required_ids():
+def v041_required_ids():
     old=v040_required_ids()
     d=json.loads((ROOT/'docs/V041_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
     ids=d['added_tests']
     if not (d['schema']=='x509lab.v041-test-inventory/v1'
             and d['baseline_commit']=='9fad991adef4dd80e30a285f246eab287fab354a'
             and d['baseline_required']==len(old)==535 and type(ids) is list
-            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==MIN_TESTS-len(old)
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==20
             and not old.intersection(ids)):
         raise ValueError('Invalid v0.4.1 test inventory')
+    return old|set(ids)
+
+def required_ids():
+    old=v041_required_ids()
+    d=json.loads((ROOT/'docs/V050_WS01_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=d['added_tests']
+    if not (d['schema']=='x509lab.v050-ws01-test-inventory/v1' and d['baseline_commit']=='b94984006b0449c09e8da2fb9429f16a41059898'
+            and d['baseline_required']==len(old)==555 and type(ids) is list
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==MIN_TESTS-len(old)
+            and not old.intersection(ids)):
+        raise ValueError('Invalid Communication foundation inventory')
     return old|set(ids)
 
 def check_acceptance(cases, required):
@@ -79,7 +90,7 @@ def check_acceptance(cases, required):
         elif row['priority']!='P0' or not ids or not set(ids)<=required:
             raise ValueError('Incomplete P0 acceptance mapping: '+name)
     if seen!={f'LT-{i:02d}' for i in range(1,51)}:raise ValueError('Acceptance case missing')
-    return {'mapped_p0':49,'deferred_p1':1,'independent_approval':'EXTERNAL_REQUIRED'}
+    return {'mapped_p0':49,'deferred_p1':1,'independent_approval':'CHATGPT_REVIEW_AND_OWNER_APPROVAL_REQUIRED'}
 
 def check_outcomes(path,total,windows):
     prior=check_inventory(path,total)

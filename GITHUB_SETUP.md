@@ -16,3 +16,6 @@ Final tag: `v0.4.1` (only after the final gates).
 4. Tag the approved main commit `v0.4.1`, never move an existing tag (including v0.4.0). Require tag CI all five jobs and verify the tag's source archive bytes against main. Draft the Release; attach the five validated assets (canonical ZIP, receipt, matrix-validation.json, SOURCE_COMMIT.txt, SHA256SUMS). Verify the uploaded files and publish only after gates are satisfied. No automatic publication in CI.
 
 A receipt marked `EXTERNAL_APPROVAL_REQUIRED` is final-format build metadata, not a release approval. GitHub's automatic source archives are not the canonical source ZIP. Do not rewrite evidence or substitute an unverified regenerated archive.
+
+## Current development: v0.5.0 WS-01
+Use dev/v050-ws01 from fixed v0.4.1. The previous release instructions below are historical. New matrix revision COMMUNICATION_FOUNDATION; use the x509lab-v0.5.0-ws01-validated-source artifact. ChatGPT technical review + owner approval; do not automatically request Copilot. See docs/V050_WS01_ja.md.

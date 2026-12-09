@@ -59,7 +59,7 @@ def resolve_lab_root(requested: Path | None) -> Path:
     resolved = candidate.resolve(strict=False)
     if resolved == root or not resolved.is_relative_to(root):
         raise LabCAError("ROOT_OUTSIDE_ARTIFACTS", "The output root must be a subfolder of artifacts/")
-    reserved = {'v2-repository', 'fault-repository', 'lifecycle-repository', 'lifecycle-repository.init.lock', 'exports'}
+    reserved = {'v2-repository', 'fault-repository', 'lifecycle-repository', 'lifecycle-repository.init.lock', 'communication-repository', 'communication-repository.init.lock', 'exports'}
     try:
         raw_parts = candidate.absolute().relative_to(artifacts.absolute()).parts
     except ValueError as exc:

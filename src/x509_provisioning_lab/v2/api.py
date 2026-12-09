@@ -24,6 +24,7 @@ class Principal:
     private_export: bool = False
     fault_access: bool = False
     lifecycle_access: bool = False
+    communication_access: bool = False
 
 def valid_token(token):
     return isinstance(token,str) and 32<=len(token)<=4096 and token.isascii() and all(33<=ord(c)<=126 for c in token)
@@ -32,12 +33,12 @@ class Access:
     """One admin token and optionally scoped tokens. Never log token values."""
     def __init__(self, admin_token, lab_tokens=None):
         self.entries=[]
-        self._add(admin_token, Principal('admin',True,private_export=True,fault_access=True,lifecycle_access=True))
+        self._add(admin_token, Principal('admin',True,private_export=True,fault_access=True,lifecycle_access=True,communication_access=True))
         for item in lab_tokens or []:
-            require(isinstance(item,dict) and {'token','actor','labs','private_export'}<=set(item)<= {'token','actor','labs','private_export','fault_access','lifecycle_access'},'INVALID_AUTH_CONFIG','Invalid scoped token entry')
-            require(isinstance(item['labs'],list) and bool(item['labs']) and type(item['private_export']) is bool and type(item.get('fault_access',False)) is bool and type(item.get('lifecycle_access',False)) is bool,'INVALID_AUTH_CONFIG','Invalid scoped token entry')
+            require(isinstance(item,dict) and {'token','actor','labs','private_export'}<=set(item)<= {'token','actor','labs','private_export','fault_access','lifecycle_access','communication_access'},'INVALID_AUTH_CONFIG','Invalid scoped token entry')
+            require(isinstance(item['labs'],list) and bool(item['labs']) and type(item['private_export']) is bool and type(item.get('fault_access',False)) is bool and type(item.get('lifecycle_access',False)) is bool and type(item.get('communication_access',False)) is bool,'INVALID_AUTH_CONFIG','Invalid scoped token entry')
             actor=safe_id(item['actor']);require(actor!='admin','INVALID_AUTH_CONFIG','Reserved actor')
-            self._add(item['token'],Principal(actor,False,frozenset(safe_id(x) for x in item['labs']),item['private_export'],item.get('fault_access',False),item.get('lifecycle_access',False)))
+            self._add(item['token'],Principal(actor,False,frozenset(safe_id(x) for x in item['labs']),item['private_export'],item.get('fault_access',False),item.get('lifecycle_access',False),item.get('communication_access',False)))
     def _add(self,token,principal):
         require(valid_token(token),'INVALID_AUTH_CONFIG','API tokens must have 32..4096 printable ASCII characters')
         hashed=hashlib.sha256(token.encode('ascii')).digest()
@@ -56,7 +57,7 @@ class Access:
                 if hmac.compare_digest(expected,digest):return principal
         raise LabError('UNAUTHORIZED','Valid bearer token required',401)
 
-def create_app(service:Service,access:Access,*,fault_mode=False,fault_limits=None,lifecycle_mode=False,lifecycle_limits=None,lifecycle_signer=None):
+def create_app(service:Service,access:Access,*,fault_mode=False,fault_limits=None,lifecycle_mode=False,lifecycle_limits=None,lifecycle_signer=None,communication_mode=False,communication_limits=None):
     app=FastAPI(title='X.509 Provisioning Lab — TEST ONLY',version=VERSION,description='Disposable local PKI laboratory; not a production CA.')
     bearer=HTTPBearer(auto_error=False)
     def auth(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
@@ -145,4 +146,8 @@ def create_app(service:Service,access:Access,*,fault_mode=False,fault_limits=Non
     from ..lifecycle.api import router as lifecycle_router
     lifecycle = LifecycleGateway(service,enabled=lifecycle_mode,limits=lifecycle_limits)
     app.include_router(lifecycle_router(lifecycle,access,auth,signer=lifecycle_signer))
+    from ..communication.gateway import CommunicationGateway
+    from ..communication.api import router as communication_router
+    communication = CommunicationGateway(service,enabled=communication_mode,limits=communication_limits,fault_mode=fault_mode,lifecycle_mode=lifecycle_mode)
+    app.include_router(communication_router(communication,access,auth))
     return app

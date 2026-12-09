@@ -18,3 +18,5 @@ WS-02 upgrades an exact, healthy Lifecycle Schema 1 repository to Schema 2 trans
 ## v0.4.1
 
 `artifacts/lifecycle-repository.init.lock` is a reserved, empty synchronization file, created only on Lifecycle opt-in. It is persistent, not a stale-PID marker. Do not delete, replace, or use it as a lab root. Stop all processes before backup/upgrade/inspection. A lock released by a crashed process does not authorize replacing an incomplete DB. Never include it in source distribution.
+
+Communication WS-01 reserves communication-repository/ and communication-repository.init.lock. Created only when explicitly enabled. Never delete or replace the lock while any participating process is running. Existing incomplete DB is rejected; investigate offline. No worker or TLS port is started in WS-01.

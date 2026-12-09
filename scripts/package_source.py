@@ -20,13 +20,13 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT_NAME = "x509-provisioning-lab"
-VERSION = "0.4.1"
-TARGET_RELEASE = "0.4.1"
-WORK_PACKAGE = "WS07_V041_FIX"
-PACKAGE_STEM = f"{ROOT_NAME}_v{TARGET_RELEASE}"
+VERSION = "0.5.0.dev1"
+TARGET_RELEASE = "0.5.0"
+WORK_PACKAGE = "WS01_COMMUNICATION_FOUNDATION"
+PACKAGE_STEM = f"{ROOT_NAME}_v{TARGET_RELEASE}_WS01"
 # Build metadata is not independent approval; the same bytes are published only
 # after external gates pass. Do not rewrite a tested ZIP to mark it approved.
-REVIEW_STATUS = "EXTERNAL_APPROVAL_REQUIRED"
+REVIEW_STATUS = "DEVELOPMENT_BUILD"
 TOP_LEVEL = {
     ".gitignore", ".gitattributes", "README.md", "README_ja.md", "LICENSE", "SECURITY.md",
     "CONTRIBUTING.md", "GITHUB_SETUP.md", "RELEASE_NOTES.md",

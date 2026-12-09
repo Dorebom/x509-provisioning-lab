@@ -24,7 +24,7 @@ REPOSITORY_NAME = 'lifecycle-repository'
 DB_NAME = 'lifecycle.sqlite3'
 INIT_LOCK_NAME = 'lifecycle-repository.init.lock'
 _INIT_TIMEOUT_SECONDS = 60
-RESERVED = {'v2-repository','fault-repository','lifecycle-repository',INIT_LOCK_NAME,'exports'}
+RESERVED = {'v2-repository','fault-repository','lifecycle-repository',INIT_LOCK_NAME,'communication-repository','communication-repository.init.lock','exports'}
 MEMBERS = {DB_NAME, DB_NAME+'-journal', DB_NAME+'-wal', DB_NAME+'-shm'}
 # A scenario step attributes only target events committed by its own synchronous
 # execution context. Other threads/processes have no access to this collector.
@@ -199,7 +199,7 @@ def _check_init_lock(path, fd):
 
 
 @contextmanager
-def _initialization_lock(artifacts):
+def _initialization_lock(artifacts, *, lock_name=INIT_LOCK_NAME):
     """Serialize fresh creation, migration and startup verification per repository.
 
     Persistent empty sibling, never unlinked by a participating process. The OS
@@ -207,7 +207,7 @@ def _initialization_lock(artifacts):
     An existing incomplete repository is still rejected, never recreated.
     Only cooperating v0.4.1+ processes on local filesystems are supported.
     """
-    path = artifacts / INIT_LOCK_NAME
+    path = artifacts / lock_name
     fd = None
     locked = False
     try:

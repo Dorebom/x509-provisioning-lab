@@ -1,0 +1,236 @@
+"""Durable, bounded foundation. No socket, worker or certificate issuance here.
+An outstanding intent is ambiguous until an administrator confirms quiescence.
+Never infer a successful effect from an intent, a key use, or a restart.
+"""
+from contextlib import contextmanager, closing
+from dataclasses import dataclass
+from pathlib import Path
+import json
+import sqlite3
+from ..v2.errors import LabError, require
+from ..v2.store import canonical, digest, check_path, uid, write_file, sync_dir
+from ..v2.pki import now, iso
+from ..lifecycle.store import _initialization_lock, _regular, _key_hash, RESERVED
+from .models import Plan, Start, Abandon
+from . import SCHEMA
+
+REPOSITORY_NAME='communication-repository'
+DB_NAME='communication.sqlite3'
+LOCK_NAME=REPOSITORY_NAME+'.init.lock'
+MEMBERS={DB_NAME,*(DB_NAME+s for s in ('-journal','-wal','-shm'))}
+DDL=(
+    "CREATE TABLE recipes(recipe_id TEXT PRIMARY KEY,lab TEXT NOT NULL,plan TEXT NOT NULL,plan_hash TEXT NOT NULL,UNIQUE(recipe_id,lab))",
+    """CREATE TABLE runs(run_id TEXT PRIMARY KEY,lab TEXT NOT NULL,recipe_id TEXT NOT NULL,actor TEXT NOT NULL,
+        state TEXT NOT NULL CHECK(state IN ('PINNED','INTENT_RECORDED','CLOSED')),revision INTEGER NOT NULL CHECK(revision>=0),
+        created_at TEXT NOT NULL,UNIQUE(run_id,lab),FOREIGN KEY(recipe_id,lab) REFERENCES recipes(recipe_id,lab))""",
+    """CREATE TABLE source_refs(run_id TEXT PRIMARY KEY REFERENCES runs(run_id),public_refs TEXT NOT NULL,
+        private_pin TEXT NOT NULL)""",
+    """CREATE TABLE run_steps(run_id TEXT NOT NULL REFERENCES runs(run_id),step_no INTEGER NOT NULL CHECK(step_no=1),
+        verdict TEXT NOT NULL CHECK(verdict IN ('NOT_RUN','UNKNOWN')),PRIMARY KEY(run_id,step_no))""",
+    """CREATE TABLE attempts(attempt_id TEXT PRIMARY KEY,run_id TEXT NOT NULL,lab TEXT NOT NULL,actor TEXT NOT NULL,
+        fence INTEGER NOT NULL CHECK(fence>0),previous_attempt TEXT REFERENCES attempts(attempt_id),
+        state TEXT NOT NULL CHECK(state IN ('INTENT_RECORDED','CLOSED')),created_at TEXT NOT NULL,
+        UNIQUE(run_id,fence),UNIQUE(attempt_id,run_id),FOREIGN KEY(run_id,lab) REFERENCES runs(run_id,lab))""",
+    "CREATE UNIQUE INDEX active_lab ON attempts(lab) WHERE state='INTENT_RECORDED'",
+    """CREATE TABLE calls(call_id TEXT PRIMARY KEY,actor TEXT NOT NULL,lab TEXT NOT NULL,key_hash TEXT NOT NULL,
+        action TEXT NOT NULL,request_hash TEXT NOT NULL,run_id TEXT NOT NULL,attempt_id TEXT,
+        UNIQUE(actor,lab,key_hash),FOREIGN KEY(run_id,lab) REFERENCES runs(run_id,lab),FOREIGN KEY(attempt_id,run_id) REFERENCES attempts(attempt_id,run_id))""",
+    "CREATE TABLE results(call_id TEXT PRIMARY KEY REFERENCES calls(call_id),response TEXT NOT NULL)",
+    """CREATE TABLE events(seq INTEGER PRIMARY KEY,run_id TEXT NOT NULL,lab TEXT NOT NULL,actor TEXT NOT NULL,
+        attempt_id TEXT,kind TEXT NOT NULL CHECK(kind IN ('PINNED','INTENT_RECORDED','KEY_USE','ABANDONED')),
+        at TEXT NOT NULL,reason TEXT,FOREIGN KEY(run_id,lab) REFERENCES runs(run_id,lab),FOREIGN KEY(attempt_id,run_id) REFERENCES attempts(attempt_id,run_id))""",
+    "CREATE UNIQUE INDEX one_key_use ON events(attempt_id) WHERE kind='KEY_USE'",
+    *(f"CREATE TRIGGER {table}_no_update BEFORE UPDATE ON {table} BEGIN SELECT RAISE(ABORT,'immutable record'); END" for table in ('recipes','source_refs','calls','results','events')),
+    *(f"CREATE TRIGGER {table}_no_delete BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT,'preserve record'); END" for table in ('recipes','source_refs','calls','results','events','runs','run_steps','attempts')),
+    "CREATE TRIGGER attempts_identity BEFORE UPDATE OF attempt_id,run_id,lab,actor,fence,previous_attempt,created_at ON attempts BEGIN SELECT RAISE(ABORT,'immutable attempt identity'); END",
+    "CREATE TRIGGER attempts_closed BEFORE UPDATE ON attempts WHEN OLD.state='CLOSED' BEGIN SELECT RAISE(ABORT,'closed attempt'); END",
+    "CREATE TRIGGER runs_identity BEFORE UPDATE OF run_id,lab,recipe_id,actor,created_at ON runs BEGIN SELECT RAISE(ABORT,'immutable run identity'); END",
+)
+
+def _schema(c):return dict(c.execute("SELECT name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"))
+with closing(sqlite3.connect(':memory:')) as _ref:
+    for _sql in DDL:_ref.execute(_sql)
+    EXPECTED_SCHEMA=_schema(_ref)
+
+@dataclass(frozen=True)
+class Limits:
+    active_global:int=4
+    runs_per_lab:int=1000
+    events_per_run:int=1000
+    max_db_bytes:int=512*1024*1024
+    def __post_init__(self):
+        bounds=(('active_global',4),('runs_per_lab',1000),('events_per_run',1000),('max_db_bytes',512*1024*1024))
+        require(all(type(getattr(self,k)) is int and 0<getattr(self,k)<=n for k,n in bounds),'INVALID_COMMUNICATION_CONFIG','Invalid communication limits')
+        require(self.events_per_run>=4 and self.max_db_bytes>=1024*1024,'INVALID_COMMUNICATION_CONFIG','Limits too small for recovery')
+
+def _fail(exc):
+    if isinstance(exc,LabError) and exc.code=='UNSAFE_PATH':return exc
+    return LabError('CM_NOT_READY','Communication repository unavailable; preserve for inspection',503)
+
+def _safe_row(row):
+    require(row is not None,'NOT_FOUND','Communication object not found',404);return dict(row)
+
+def _json(value):return canonical(value).decode('utf-8')
+
+def _request_hash(action,body):return digest(canonical([action,body]))
+
+class CommunicationStore:
+    def __init__(self,artifacts,limits=None):
+        self.artifacts=check_path(artifacts)
+        require(self.artifacts.is_dir(),'CM_NOT_READY','Expected existing artifacts directory',503)
+        require(not any(p.name.casefold().rstrip(' .') in RESERVED for p in (self.artifacts,*self.artifacts.parents)), 'UNSAFE_PATH','Reserved storage namespace')
+        self.base=check_path(self.artifacts/REPOSITORY_NAME);self.db=self.base/DB_NAME
+        self.limits=Limits() if limits is None else limits
+        require(isinstance(self.limits,Limits),'INVALID_COMMUNICATION_CONFIG','Expected typed limits')
+        try:
+            with _initialization_lock(self.artifacts,lock_name=LOCK_NAME):
+                check_path(self.base)
+                try:self.base.mkdir(mode=0o700)
+                except FileExistsError:pass
+                else:
+                    write_file(self.db,b'')
+                    with self._connect(create=True) as c:
+                        c.execute('BEGIN IMMEDIATE')
+                        for sql in DDL:c.execute(sql)
+                        c.execute(f'PRAGMA user_version={SCHEMA}');c.commit()
+                    sync_dir(self.base);sync_dir(self.artifacts)
+                self.check_integrity()
+        except (OSError,sqlite3.Error,LabError) as exc:raise _fail(exc) from exc
+    def _layout(self):
+        check_path(self.base)
+        require(self.base.is_dir() and {p.name for p in self.base.iterdir()}<=MEMBERS,'CM_NOT_READY','Unexpected communication repository layout',503)
+        _regular(self.db)
+        for s in ('-journal','-wal','-shm'):_regular(Path(str(self.db)+s),optional=True)
+    @contextmanager
+    def _connect(self,create=False):
+        c=None
+        try:
+            self._layout()
+            c=sqlite3.connect(self.db.as_uri()+'?mode=rw',uri=True,timeout=30,isolation_level=None)
+            c.row_factory=sqlite3.Row
+            c.execute('PRAGMA foreign_keys=ON');c.execute('PRAGMA synchronous=FULL');c.execute('PRAGMA busy_timeout=30000');c.execute('PRAGMA trusted_schema=OFF')
+            pages=c.execute('PRAGMA page_size').fetchone()[0]
+            limit=self.limits.max_db_bytes//pages
+            require(c.execute('PRAGMA page_count').fetchone()[0]<=limit,'CM_LIMIT','Communication repository byte quota reached',429)
+            c.execute(f'PRAGMA max_page_count={limit}')
+            if not create:
+                require(c.execute('PRAGMA user_version').fetchone()[0]==SCHEMA and _schema(c)==EXPECTED_SCHEMA,'CM_NOT_READY','Communication schema mismatch',503)
+            yield c
+        except sqlite3.Error as exc:
+            if getattr(exc,'sqlite_errorcode',None)==sqlite3.SQLITE_FULL:raise LabError('CM_LIMIT','Communication repository byte quota reached',429) from exc
+            raise _fail(exc) from exc
+        except LabError as exc:
+            if exc.code=='LC_NOT_READY':raise _fail(exc) from exc
+            raise
+        except OSError as exc:raise _fail(exc) from exc
+        finally:
+            if c is not None:c.close()
+    @contextmanager
+    def transaction(self,write=False):
+        with self._connect() as c:
+            c.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+            try:yield c;c.commit()
+            except BaseException:
+                if c.in_transaction:c.rollback()
+                raise
+    def check_integrity(self):
+        with self.transaction() as c:
+            require(c.execute('PRAGMA quick_check').fetchone()[0]=='ok' and not c.execute('PRAGMA foreign_key_check').fetchone(),'CM_NOT_READY','Communication DB integrity failure',503)
+            require(not c.execute("""SELECT 1 FROM runs r WHERE (r.state='INTENT_RECORDED') != EXISTS(SELECT 1 FROM attempts a WHERE a.run_id=r.run_id AND a.state='INTENT_RECORDED')
+                OR NOT EXISTS(SELECT 1 FROM source_refs s WHERE s.run_id=r.run_id) OR NOT EXISTS(SELECT 1 FROM run_steps s WHERE s.run_id=r.run_id)""").fetchone(),'CM_NOT_READY','Communication journal inconsistency',503)
+            require(not c.execute("""SELECT 1 FROM calls c LEFT JOIN results r USING(call_id) WHERE (c.action='begin' AND (c.attempt_id IS NULL OR r.call_id IS NOT NULL)) OR (c.action!='begin' AND r.call_id IS NULL)""").fetchone(),'CM_NOT_READY','Incomplete communication receipt',503)
+        return {'status':'OK','schema':SCHEMA,'stage':'WS01','network_enabled':False,'test_only':True}
+    def _run(self,c,lab,run_id):
+        return _safe_row(c.execute('SELECT * FROM runs WHERE lab=? AND run_id=?',(lab,run_id)).fetchone())
+    def _view(self,c,lab,run_id):
+        r=self._run(c,lab,run_id);refs=c.execute('SELECT public_refs FROM source_refs WHERE run_id=?',(run_id,)).fetchone()
+        a=c.execute('SELECT attempt_id,fence,state FROM attempts WHERE run_id=? ORDER BY fence DESC LIMIT 1',(run_id,)).fetchone()
+        # An intent without a result is ambiguous even if a caller saw the initial response.
+        return {'run_id':run_id,'lab':lab,'state':'UNKNOWN' if r['state']=='INTENT_RECORDED' else r['state'],'revision':r['revision'],
+                'verdict':'UNKNOWN' if r['state'] in ('INTENT_RECORDED','CLOSED') else 'NOT_RUN','source_refs':json.loads(refs[0]),
+                'attempt':dict(a) if a else None,'worker_started':False,'test_only':True}
+    def status(self,lab,run_id):
+        with self.transaction() as c:return self._view(c,lab,run_id)
+    def plan(self,lab,run_id):
+        with self.transaction() as c:
+            r=self._run(c,lab,run_id);p=c.execute('SELECT plan,plan_hash FROM recipes WHERE recipe_id=?',(r['recipe_id'],)).fetchone();s=c.execute('SELECT private_pin FROM source_refs WHERE run_id=?',(run_id,)).fetchone()
+            require(digest(p[0].encode())==p[1],'CM_NOT_READY','Plan hash mismatch',503)
+            return Plan.model_validate_json(p[0]),s[0]
+    def _call(self,c,actor,lab,action,body,key):
+        h=_key_hash(key);call=digest(canonical([actor,lab,h]));request=_request_hash(action,body)
+        row=c.execute('SELECT * FROM calls WHERE call_id=?',(call,)).fetchone()
+        if row:
+            require(row['request_hash']==request,'CM_CONFLICT','Idempotency key reused with different request',409)
+            result=c.execute('SELECT response FROM results WHERE call_id=?',(call,)).fetchone()
+            require(result is not None,'CM_UNKNOWN','Prior intent has no result; explicit recovery required',409)
+            return call,h,request,json.loads(result[0])
+        return call,h,request,None
+    def replay(self,actor,lab,action,body,key):
+        with self.transaction() as c:return self._call(c,actor,lab,action,body,key)[3]
+    def _save_call(self,c,identity,actor,lab,action,run_id,attempt_id,response=None):
+        call,h,request,_=identity;c.execute('INSERT INTO calls VALUES(?,?,?,?,?,?,?,?)',(call,actor,lab,h,action,request,run_id,attempt_id))
+        if response is not None:c.execute('INSERT INTO results VALUES(?,?)',(call,_json(response)))
+    def _event(self,c,lab,run_id,actor,kind,attempt=None,reason=None,*,reserve=0):
+        n=c.execute('SELECT count(*) FROM events WHERE run_id=?',(run_id,)).fetchone()[0]
+        require(n+1+reserve<=self.limits.events_per_run,'CM_LIMIT','Communication event quota reached',429)
+        c.execute('INSERT INTO events(run_id,lab,actor,attempt_id,kind,at,reason) VALUES(?,?,?,?,?,?,?)',(run_id,lab,actor,attempt,kind,iso(now()),reason))
+    def create(self,actor,lab,plan,pins,private_pin,key):
+        data=plan.model_dump(mode='json');require(len(canonical(data))<=256*1024,'CM_LIMIT','Request byte limit',413)
+        with self.transaction(True) as c:
+            call=self._call(c,actor,lab,'create',data,key)
+            if call[3] is not None:return call[3]
+            require(c.execute('SELECT count(*) FROM runs WHERE lab=?',(lab,)).fetchone()[0]<self.limits.runs_per_lab,'CM_LIMIT','Communication run quota reached',429)
+            run_id,recipe=uid('crun'),uid('crec')
+            c.execute('INSERT INTO recipes VALUES(?,?,?,?)',(recipe,lab,_json(data),digest(canonical(data))))
+            c.execute('INSERT INTO runs VALUES(?,?,?,?,?,?,?)',(run_id,lab,recipe,actor,'PINNED',0,iso(now())))
+            c.execute('INSERT INTO source_refs VALUES(?,?,?)',(run_id,_json(pins),private_pin));c.execute("INSERT INTO run_steps VALUES(?,1,'NOT_RUN')",(run_id,))
+            self._event(c,lab,run_id,actor,'PINNED');result=self._view(c,lab,run_id);self._save_call(c,call,actor,lab,'create',run_id,None,result);return result
+    def begin(self,actor,lab,run_id,req,key,private_pin):
+        body=[run_id,req.model_dump(mode='json')]
+        with self.transaction(True) as c:
+            call=self._call(c,actor,lab,'begin',body,key)
+            require(call[3] is None,'CM_CONFLICT','Unexpected begin receipt',409)
+            r=self._run(c,lab,run_id)
+            require(r['revision']==req.expected_revision,'CM_CONFLICT','Stale run revision',409)
+            require(r['state'] in ('PINNED','CLOSED'),'CM_UNKNOWN','Outstanding intent; recovery required',409)
+            old=c.execute('SELECT attempt_id,fence FROM attempts WHERE run_id=? ORDER BY fence DESC LIMIT 1',(run_id,)).fetchone()
+            require(req.previous_attempt==(old['attempt_id'] if old else None),'CM_CONFLICT','Retry must identify previous attempt',409)
+            require(c.execute('SELECT private_pin FROM source_refs WHERE run_id=?',(run_id,)).fetchone()[0]==private_pin,'CM_SOURCE_DRIFT','Pinned source changed',409)
+            require(c.execute("SELECT count(*) FROM attempts WHERE state='INTENT_RECORDED'").fetchone()[0]<self.limits.active_global and not c.execute("SELECT 1 FROM attempts WHERE lab=? AND state='INTENT_RECORDED'",(lab,)).fetchone(),'CM_LIMIT','Communication reservation quota reached',429)
+            attempt=uid('catt');fence=1 if not old else old['fence']+1
+            c.execute('INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?)',(attempt,run_id,lab,actor,fence,req.previous_attempt,'INTENT_RECORDED',iso(now())))
+            c.execute("UPDATE runs SET state='INTENT_RECORDED',revision=revision+1 WHERE run_id=?",(run_id,));c.execute("UPDATE run_steps SET verdict='UNKNOWN' WHERE run_id=?",(run_id,))
+            # Reserve capacity for the key-use record and an explicit recovery event.
+            self._event(c,lab,run_id,actor,'INTENT_RECORDED',attempt,reserve=2)
+            self._save_call(c,call,actor,lab,'begin',run_id,attempt)
+            return {'run_id':run_id,'attempt_id':attempt,'fence':fence,'revision':r['revision']+1,'state':'INTENT_RECORDED','worker_started':False}
+    def _active(self,c,actor,lab,run_id,attempt_id,fence):
+        r=self._run(c,lab,run_id);a=c.execute('SELECT * FROM attempts WHERE run_id=? AND lab=? AND attempt_id=?',(run_id,lab,attempt_id)).fetchone()
+        require(a is not None and a['actor']==actor and a['fence']==fence and a['state']=='INTENT_RECORDED' and r['state']=='INTENT_RECORDED','CM_CONFLICT','Stale or unauthorized attempt fence',409)
+        return a
+    def authorize_material(self,actor,lab,run_id,attempt_id,fence):
+        with self.transaction() as c:
+            self._active(c,actor,lab,run_id,attempt_id,fence)
+            require(not c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(attempt_id,)).fetchone(),'CM_UNKNOWN','Key use already recorded; recovery required',409)
+    def record_material(self,actor,lab,run_id,attempt_id,fence,private_pin):
+        with self.transaction(True) as c:
+            self._active(c,actor,lab,run_id,attempt_id,fence)
+            require(c.execute('SELECT private_pin FROM source_refs WHERE run_id=?',(run_id,)).fetchone()[0]==private_pin,'CM_SOURCE_DRIFT','Pinned source changed',409)
+            require(not c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(attempt_id,)).fetchone(),'CM_UNKNOWN','Key use already recorded; recovery required',409)
+            self._event(c,lab,run_id,actor,'KEY_USE',attempt_id,'MATERIAL_ACCESS_AUTHORIZED',reserve=1)
+    def confirm_material(self,actor,lab,run_id,attempt_id,fence,private_pin):
+        with self.transaction() as c:
+            self._active(c,actor,lab,run_id,attempt_id,fence)
+            require(c.execute('SELECT private_pin FROM source_refs WHERE run_id=?',(run_id,)).fetchone()[0]==private_pin,'CM_SOURCE_DRIFT','Pinned source changed',409)
+            require(c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(attempt_id,)).fetchone(),'CM_UNKNOWN','Key-use authorization missing',409)
+    def abandon(self,actor,lab,run_id,req,key):
+        body=[run_id,req.model_dump(mode='json')]
+        with self.transaction(True) as c:
+            call=self._call(c,actor,lab,'abandon',body,key)
+            if call[3] is not None:return call[3]
+            r=self._run(c,lab,run_id)
+            require(req.quiesced is True and r['revision']==req.expected_revision and r['state']=='INTENT_RECORDED','CM_CONFLICT','Quiescence and current unresolved revision required',409)
+            a=_safe_row(c.execute("SELECT * FROM attempts WHERE run_id=? AND state='INTENT_RECORDED'",(run_id,)).fetchone())
+            c.execute("UPDATE attempts SET state='CLOSED' WHERE attempt_id=?",(a['attempt_id'],));c.execute("UPDATE runs SET state='CLOSED',revision=revision+1 WHERE run_id=?",(run_id,))
+            self._event(c,lab,run_id,actor,'ABANDONED',a['attempt_id'],req.reason)
+            result=self._view(c,lab,run_id);self._save_call(c,call,actor,lab,'abandon',run_id,a['attempt_id'],result);return result

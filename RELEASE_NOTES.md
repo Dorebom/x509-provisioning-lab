@@ -203,3 +203,6 @@ Final-format release build; publication is gated by the final commit CI and inde
 - Preserved fail-closed error handling and encrypted local private-key storage.
 
 **Compatibility:** This public CLI uses new command names, namespaces, file paths and output metadata. It is not a drop-in replacement for other private prototypes. Pre-existing local credential directories should not be copied or reused without a deliberate compatibility review.
+
+## v0.5.0.dev1 — WS-01 Communication Foundation (development)
+Independent Schema1 metadata store, opt-in and scoped read-only API/CLI, fixed normal credential references, audited internal encrypted Leaf use, durable intents and explicit recovery. Native TLS, Fault and Lifecycle adapters and worker effects remain downstream. Retains 555 prior test IDs and adds 30. See docs/V050_WS01_ja.md.

@@ -22,8 +22,8 @@ if __package__:
 else:
     from ws07_gate import MIN_TESTS, REVISION, check_commit, check_outcomes, checked_out_commit
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = {(os, py): f'x509lab-v041-fix-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
-LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm','test_fault_sidecar_journal','test_fault_sidecar_wal','test_fault_sidecar_shm','test_lifecycle_init_lock_real_link'}
+EXPECTED = {(os, py): f'x509lab-v050-ws01-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
+LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm','test_fault_sidecar_journal','test_fault_sidecar_wal','test_fault_sidecar_shm','test_lifecycle_init_lock_real_link','test_communication_db_real_link','test_communication_lock_real_link','test_communication_sidecar_journal','test_communication_sidecar_wal','test_communication_sidecar_shm'}
 JUNCTIONS = {'test_windows_fault_junction_reserved', 'test_H12_real_windows_junction_rejected'}
 ARCHIVE = PACKAGE_STEM+'_SOURCE.zip'
 RECEIPT = PACKAGE_STEM+'_SOURCE_RECEIPT.json'
@@ -35,7 +35,7 @@ def check(base, *, expected_source_commit, expected_manifest_sha256=None):
     identities = []
     for (os, py), folder in EXPECTED.items():
         r = json.loads((base / folder / 'integration-ci.json').read_text(encoding='utf-8'))
-        if not (r['work_package'] == 'WS-07' and r['revision'] == REVISION and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
+        if not (r['work_package'] == 'WS-01' and r['revision'] == REVISION and r['status'] == 'PASS' and not r['errors'] and r['require_real_symlinks'] is True and r['python'].startswith(py + '.') and r['platform'].startswith('Windows' if os.startswith('windows') else 'Linux')):
             raise ValueError('Invalid job evidence: ' + folder)
         check_commit(r.get('source_commit'),expected_source_commit)
         if not (r['tests']['total'] >= MIN_TESTS and set(r['tests']['skipped']) == (set() if os.startswith('windows') else JUNCTIONS) and r['link_checks'] == dict.fromkeys(LINKS, 'file_symlink') and all(r['checks'][k]['exit_code'] == 0 for k in ('openssl', 'tests', 'compatibility', 'package', 'archive-validation'))):
@@ -88,7 +88,7 @@ def check(base, *, expected_source_commit, expected_manifest_sha256=None):
         with zipfile.ZipFile(path) as z:
             if hashlib.sha256(z.read('x509-provisioning-lab/MANIFEST.sha256')).hexdigest() != identity['manifest_sha256']:
                 raise ValueError('Archive manifest differs from job evidence: ' + folder)
-    return {'status': 'PASS', 'jobs': len(identities), 'archive_identity': identity, 'actual_archive_bytes_compared': True, 'historical_compatibility_jobs':len(identities), 'required_test_ids_verified':True, 'source_commit':expected_source_commit,'final_outcomes_verified':True,'independent_approval': 'EXTERNAL_REQUIRED'}
+    return {'status': 'PASS', 'jobs': len(identities), 'archive_identity': identity, 'actual_archive_bytes_compared': True, 'historical_compatibility_jobs':len(identities), 'required_test_ids_verified':True, 'source_commit':expected_source_commit,'final_outcomes_verified':True,'independent_approval': 'CHATGPT_REVIEW_AND_OWNER_APPROVAL_REQUIRED'}
 
 
 if __name__ == '__main__':
