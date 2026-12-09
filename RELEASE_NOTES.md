@@ -206,3 +206,6 @@ Final-format release build; publication is gated by the final commit CI and inde
 
 ## v0.5.0.dev1 — WS-01 Communication Foundation (development)
 Independent Schema1 metadata store, opt-in and scoped read-only API/CLI, fixed normal credential references, audited internal encrypted Leaf use, durable intents and explicit recovery. Native TLS, Fault and Lifecycle adapters and worker effects remain downstream. Retains 555 prior test IDs and adds 30. See docs/V050_WS01_ja.md.
+
+## v0.5.0.dev2 — WS-01-FIX01 (development)
+Recovery capacity reservation for R2-CM-001. Normal admission preserves per-attempt KEY_USE and abandonment page budgets; protected recovery may release only its own reservation under the SQLite write lock. Schema 1 and all 585 prior test IDs retained; 8 added. Native TLS still unavailable. GitHub matrix and R2 re-review pending; not publication approval.

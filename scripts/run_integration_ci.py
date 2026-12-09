@@ -1,4 +1,4 @@
-"""Run v0.5.0 WS-01 platform-local suite with explicit skip policy and source packaging.
+"""Run v0.5.0 WS-01-FIX01 platform-local suite with explicit skip policy and source packaging.
 
 This is a CI evidence producer, not an independent release approval. A Windows
 job must actually exercise both Junction tests. OpenSSL CLI must be version 3+.
@@ -41,7 +41,7 @@ def main():
     out.mkdir(parents=True,exist_ok=True)
     result={'schema':'x509lab.integration-ci/v1','work_package':'WS-01','revision':REVISION,'at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
-            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-01 foundation only; native TLS and subsequent WS acceptance not evaluated. ChatGPT review and owner approval remain separate.']}
+            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-01-FIX01 recovery capacity and foundation only; native TLS and subsequent WS acceptance not evaluated. ChatGPT review and owner approval remain separate.']}
     errors=[]
     # Timestamp-based pyc caches can survive an overlay extraction of a
     # reproducible ZIP when both mtime and source length match. A fresh cache

@@ -212,7 +212,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = pkg.package(Path(d))
             self.assertEqual(r['archive'], matrix.ARCHIVE)
-            self.assertEqual(r['work_package'], 'WS01_COMMUNICATION_FOUNDATION')
+            self.assertEqual(r['work_package'], 'WS01_FIX01_RECOVERY_CAPACITY')
             self.assertEqual(r['review_status'], 'DEVELOPMENT_BUILD')
             self.assertEqual(r['usage'], 'TEST_ONLY')
             self.assertEqual(json.loads((Path(d) / matrix.RECEIPT).read_text(encoding='utf-8'))['archive_sha256'], r['archive_sha256'])

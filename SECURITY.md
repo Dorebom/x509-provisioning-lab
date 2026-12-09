@@ -63,3 +63,6 @@ Lifecycle opt-in creates a persistent empty `artifacts/lifecycle-repository.init
 
 ## v0.5.0 WS-01
 Communication is opt-in and isolated; no data-plane listener or worker is implemented. Trusted internal key use requires independent communication permission and private_export. Only encrypted Leaf material is returned internally after durable audit; no API/CLI key material output. See docs/V050_WS01_ja.md for recovery and limits. ChatGPT technical review and owner approval are the current governance; old approval facts are not rewritten.
+
+## v0.5.0 WS-01-FIX01
+Ordinary admission reserves page headroom for unresolved communication attempts. Existing intents reconstructed on reopen; recovery remains explicit. All cooperating writers must use the same FIX01 implementation and limits. Offline upgrade only; legacy quota deficits may require offline investigation if recovery cannot fit. This protects the configured SQLite database page quota, not physical disk space or all possible I/O failure. See docs/V050_WS01_FIX01_ja.md.

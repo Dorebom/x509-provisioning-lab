@@ -1,10 +1,10 @@
 # X.509 Provisioning Lab
 
-> **Development build 0.5.0.dev1 / WS-01 Communication Foundation**. No native TLS communication implemented yet. The v0.4.1 sections below describe retained functionality and history. See [WS-01 guide](docs/V050_WS01_ja.md) and [approved WS-00 record](docs/V050_WS00_APPROVAL.json). ChatGPT technical review and owner approval remain required.
+> **Development build 0.5.0.dev2 / WS-01-FIX01 Recovery Capacity Reservation**. No native TLS communication implemented yet. The v0.4.1 sections below describe retained functionality and history. See [FIX01 guide](docs/V050_WS01_FIX01_ja.md), [WS-01 guide](docs/V050_WS01_ja.md) and [approved WS-00 record](docs/V050_WS00_APPROVAL.json). ChatGPT technical review and owner approval remain required.
 
 [日本語](README_ja.md) · [Release notes](RELEASE_NOTES.md) · [Security](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.5.0.dev1 — Certificate Lifecycle Lab / Release Quality & Initialization Concurrency Fix.** A Python toolkit for local, disposable X.509 issuance, provisioning and negative certificate tests. Create a test root, independent issuing CAs, DUT and peer credentials, and controlled invalid certificate fixtures. Use authenticated REST APIs, Swagger UI or local CLI commands.
+**Version 0.5.0.dev2 — WS-01-FIX01 Recovery Capacity Reservation.** A Python toolkit for local, disposable X.509 issuance, provisioning and negative certificate tests. Create a test root, independent issuing CAs, DUT and peer credentials, and controlled invalid certificate fixtures. Use authenticated REST APIs, Swagger UI or local CLI commands.
 
 > **TEST ONLY.** Not a production CA, a general RFC 5280 path validator, or a real-device lifecycle orchestrator. Never install lab roots in system-wide trust, use real credentials, or expose this service to the internet. Fault and Lifecycle operations are disabled by default.
 
@@ -42,7 +42,7 @@ flowchart LR
 
 ## Install and run
 
-Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.5.0_WS01_SOURCE.zip` from an approved release (or its separately identified, validated pre-publication build). GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
+Use a fresh source checkout or the project-generated `x509-provisioning-lab_v0.5.0_WS01_FIX01_SOURCE.zip` from an approved release (or its separately identified, validated pre-publication build). GitHub's automatic source archives are not the canonical package. Python 3.11+ is required; CI targets Python 3.11 and 3.13 on Ubuntu and Windows. Git and OpenSSL CLI 3+ are required for the full strict release suite. For macOS, POSIX commands may work but it is not in the release matrix.
 
 Windows PowerShell, from the repository root:
 

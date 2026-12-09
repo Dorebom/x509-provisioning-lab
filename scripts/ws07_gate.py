@@ -10,8 +10,8 @@ else:
     from ws06_gate import inventory, check_inventory
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
-MIN_TESTS=585
-REVISION='COMMUNICATION_FOUNDATION'
+MIN_TESTS=593
+REVISION='COMMUNICATION_RECOVERY_CAPACITY_FIX01'
 JUNCTION_IDS={
     'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
     'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
@@ -64,16 +64,29 @@ def v041_required_ids():
         raise ValueError('Invalid v0.4.1 test inventory')
     return old|set(ids)
 
-def required_ids():
+def ws01_required_ids():
     old=v041_required_ids()
     d=json.loads((ROOT/'docs/V050_WS01_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
     ids=d['added_tests']
     if not (d['schema']=='x509lab.v050-ws01-test-inventory/v1' and d['baseline_commit']=='b94984006b0449c09e8da2fb9429f16a41059898'
             and d['baseline_required']==len(old)==555 and type(ids) is list
-            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==MIN_TESTS-len(old)
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==30
             and not old.intersection(ids)):
         raise ValueError('Invalid Communication foundation inventory')
     return old|set(ids)
+
+def required_ids():
+    old=ws01_required_ids()
+    d=json.loads((ROOT/'docs/V050_WS01_FIX01_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=d['added_tests']
+    if not (d['schema']=='x509lab.v050-ws01-fix01-test-inventory/v1'
+            and d['baseline_commit']=='fd6c09cc07814280357d4235ea06f5e7eb373ac2'
+            and d['baseline_required']==len(old)==585 and type(ids) is list
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==8
+            and not old.intersection(ids) and len(old)+len(ids)==MIN_TESTS):
+        raise ValueError('Invalid FIX01 recovery capacity test inventory')
+    return old|set(ids)
+
 
 def check_acceptance(cases, required):
     if cases['schema']!='x509lab.ws06-acceptance/v1':raise ValueError('Invalid acceptance mapping schema')

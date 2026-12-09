@@ -74,6 +74,33 @@ def _json(value):return canonical(value).decode('utf-8')
 
 def _request_hash(action,body):return digest(canonical([action,body]))
 
+# FIX01: page headroom is reconstructed from durable INTENT/KEY_USE records,
+# never from process memory. Use the actual stored reference size for the
+# (potentially overflowing) abandonment receipt. This is intentionally a
+# conservative engineering budget, not a proof of every SQLite B-tree layout.
+# Budget for the current schema: KEY_USE touches two trees; abandon may touch
+# nine (attempts, active_lab, runs, events, calls+2 indexes, results+index).
+# Four pages/tree cover ordinary split/root overhead in small DBs; increase
+# with the size of the hard cap, and budget twice the variable receipt payload
+# (including 1 KiB for the bounded IDs/state/revision and record overhead).
+# Revisit these bounds before adding worker effects or changing the schema.
+def _attempt_budget(page_size, hard_pages, refs_bytes, key_used):
+    growth = 4 + max(0, (hard_pages.bit_length() - 9 + 2) // 3)
+    receipt_pages = (refs_bytes + 1024 + (page_size - 64) - 1) // (page_size - 64)
+    return (0 if key_used else 2 * growth, 9 * growth + 2 * receipt_pages)
+
+
+def _page_count(c):
+    return c.execute('PRAGMA page_count').fetchone()[0]
+
+
+def _set_page_cap(c, cap):
+    # SQLite silently raises max_page_count to the existing page_count if a
+    # smaller limit is requested. Check its return rather than assume success.
+    actual = c.execute(f'PRAGMA max_page_count={cap}').fetchone()[0]
+    require(actual == cap, 'CM_LIMIT', 'Communication repository byte quota reached', 429)
+
+
 class CommunicationStore:
     def __init__(self,artifacts,limits=None):
         self.artifacts=check_path(artifacts)
@@ -91,6 +118,7 @@ class CommunicationStore:
                     write_file(self.db,b'')
                     with self._connect(create=True) as c:
                         c.execute('BEGIN IMMEDIATE')
+                        _set_page_cap(c, self.limits.max_db_bytes // c.execute('PRAGMA page_size').fetchone()[0])
                         for sql in DDL:c.execute(sql)
                         c.execute(f'PRAGMA user_version={SCHEMA}');c.commit()
                     sync_dir(self.base);sync_dir(self.artifacts)
@@ -109,10 +137,6 @@ class CommunicationStore:
             c=sqlite3.connect(self.db.as_uri()+'?mode=rw',uri=True,timeout=30,isolation_level=None)
             c.row_factory=sqlite3.Row
             c.execute('PRAGMA foreign_keys=ON');c.execute('PRAGMA synchronous=FULL');c.execute('PRAGMA busy_timeout=30000');c.execute('PRAGMA trusted_schema=OFF')
-            pages=c.execute('PRAGMA page_size').fetchone()[0]
-            limit=self.limits.max_db_bytes//pages
-            require(c.execute('PRAGMA page_count').fetchone()[0]<=limit,'CM_LIMIT','Communication repository byte quota reached',429)
-            c.execute(f'PRAGMA max_page_count={limit}')
             if not create:
                 require(c.execute('PRAGMA user_version').fetchone()[0]==SCHEMA and _schema(c)==EXPECTED_SCHEMA,'CM_NOT_READY','Communication schema mismatch',503)
             yield c
@@ -125,11 +149,66 @@ class CommunicationStore:
         except OSError as exc:raise _fail(exc) from exc
         finally:
             if c is not None:c.close()
+    def _capacity(self, c):
+        page_size = c.execute('PRAGMA page_size').fetchone()[0]
+        hard = self.limits.max_db_bytes // page_size
+        require(_page_count(c) <= hard, 'CM_LIMIT', 'Communication repository byte quota reached', 429)
+        reservations = {
+            r['attempt_id']: _attempt_budget(page_size, hard, r['refs_bytes'], r['key_used'])
+            for r in c.execute("""SELECT a.attempt_id, length(CAST(s.public_refs AS BLOB)) AS refs_bytes,
+                EXISTS(SELECT 1 FROM events e WHERE e.attempt_id=a.attempt_id AND e.kind='KEY_USE') AS key_used
+                FROM attempts a JOIN source_refs s USING(run_id) WHERE a.state='INTENT_RECORDED'""")
+        }
+        return page_size, hard, reservations
+
+    @staticmethod
+    def _reserved(reservations):
+        return sum(key + close for key, close in reservations.values())
+
+    def _admit(self, c, *, new_run=None, recovery_attempt=None, key_use=False):
+        # Called only after BEGIN IMMEDIATE, after replay/authorization and
+        # before any mutation. Other cooperating writers cannot race this
+        # calculation. Normal writes may never consume outstanding reserves.
+        page_size, hard, reservations = self._capacity(c)
+        reserved = self._reserved(reservations)
+        pages = _page_count(c)
+        if new_run is not None:
+            refs_bytes = c.execute('SELECT length(CAST(public_refs AS BLOB)) FROM source_refs WHERE run_id=?', (new_run,)).fetchone()[0]
+            reserved += sum(_attempt_budget(page_size, hard, refs_bytes, False))
+        if recovery_attempt is not None:
+            key, close = reservations[recovery_attempt]
+            released = key if key_use else key + close
+            # A pre-FIX01 repository may already lack headroom. Permit a
+            # best-effort protected recovery within the hard cap, but do not
+            # admit normal work or worsen its reservation deficit (post-check).
+            if pages + reserved > hard:
+                _set_page_cap(c, hard)
+                return
+            reserved -= released
+        cap = hard - reserved
+        require(pages <= cap, 'CM_LIMIT', 'Communication recovery capacity reserved', 429)
+        _set_page_cap(c, cap)
+
     @contextmanager
-    def transaction(self,write=False):
+    def transaction(self,write=False, *, recovery=False):
         with self._connect() as c:
             c.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-            try:yield c;c.commit()
+            try:
+                _, hard, reservations = self._capacity(c)
+                pages = _page_count(c)
+                reserved = self._reserved(reservations)
+                deficit = max(0, pages + reserved - hard)
+                # Read/replay remains possible at the soft limit. The default
+                # writer cap also protects trusted internal raw transactions.
+                _set_page_cap(c, max(pages, hard-reserved) if write else hard)
+                changes = c.total_changes
+                yield c
+                if write and c.total_changes != changes:
+                    _, _, remaining = self._capacity(c)
+                    after = max(0, _page_count(c) + self._reserved(remaining) - hard)
+                    require(after == 0 or (recovery and deficit > 0 and after < deficit),
+                            'CM_LIMIT', 'Communication recovery capacity reserved', 429)
+                c.commit()
             except BaseException:
                 if c.in_transaction:c.rollback()
                 raise
@@ -180,6 +259,7 @@ class CommunicationStore:
             call=self._call(c,actor,lab,'create',data,key)
             if call[3] is not None:return call[3]
             require(c.execute('SELECT count(*) FROM runs WHERE lab=?',(lab,)).fetchone()[0]<self.limits.runs_per_lab,'CM_LIMIT','Communication run quota reached',429)
+            self._admit(c)
             run_id,recipe=uid('crun'),uid('crec')
             c.execute('INSERT INTO recipes VALUES(?,?,?,?)',(recipe,lab,_json(data),digest(canonical(data))))
             c.execute('INSERT INTO runs VALUES(?,?,?,?,?,?,?)',(run_id,lab,recipe,actor,'PINNED',0,iso(now())))
@@ -197,6 +277,7 @@ class CommunicationStore:
             require(req.previous_attempt==(old['attempt_id'] if old else None),'CM_CONFLICT','Retry must identify previous attempt',409)
             require(c.execute('SELECT private_pin FROM source_refs WHERE run_id=?',(run_id,)).fetchone()[0]==private_pin,'CM_SOURCE_DRIFT','Pinned source changed',409)
             require(c.execute("SELECT count(*) FROM attempts WHERE state='INTENT_RECORDED'").fetchone()[0]<self.limits.active_global and not c.execute("SELECT 1 FROM attempts WHERE lab=? AND state='INTENT_RECORDED'",(lab,)).fetchone(),'CM_LIMIT','Communication reservation quota reached',429)
+            self._admit(c, new_run=run_id)
             attempt=uid('catt');fence=1 if not old else old['fence']+1
             c.execute('INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?)',(attempt,run_id,lab,actor,fence,req.previous_attempt,'INTENT_RECORDED',iso(now())))
             c.execute("UPDATE runs SET state='INTENT_RECORDED',revision=revision+1 WHERE run_id=?",(run_id,));c.execute("UPDATE run_steps SET verdict='UNKNOWN' WHERE run_id=?",(run_id,))
@@ -213,10 +294,11 @@ class CommunicationStore:
             self._active(c,actor,lab,run_id,attempt_id,fence)
             require(not c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(attempt_id,)).fetchone(),'CM_UNKNOWN','Key use already recorded; recovery required',409)
     def record_material(self,actor,lab,run_id,attempt_id,fence,private_pin):
-        with self.transaction(True) as c:
+        with self.transaction(True, recovery=True) as c:
             self._active(c,actor,lab,run_id,attempt_id,fence)
             require(c.execute('SELECT private_pin FROM source_refs WHERE run_id=?',(run_id,)).fetchone()[0]==private_pin,'CM_SOURCE_DRIFT','Pinned source changed',409)
             require(not c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(attempt_id,)).fetchone(),'CM_UNKNOWN','Key use already recorded; recovery required',409)
+            self._admit(c, recovery_attempt=attempt_id, key_use=True)
             self._event(c,lab,run_id,actor,'KEY_USE',attempt_id,'MATERIAL_ACCESS_AUTHORIZED',reserve=1)
     def confirm_material(self,actor,lab,run_id,attempt_id,fence,private_pin):
         with self.transaction() as c:
@@ -225,12 +307,13 @@ class CommunicationStore:
             require(c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(attempt_id,)).fetchone(),'CM_UNKNOWN','Key-use authorization missing',409)
     def abandon(self,actor,lab,run_id,req,key):
         body=[run_id,req.model_dump(mode='json')]
-        with self.transaction(True) as c:
+        with self.transaction(True, recovery=True) as c:
             call=self._call(c,actor,lab,'abandon',body,key)
             if call[3] is not None:return call[3]
             r=self._run(c,lab,run_id)
             require(req.quiesced is True and r['revision']==req.expected_revision and r['state']=='INTENT_RECORDED','CM_CONFLICT','Quiescence and current unresolved revision required',409)
             a=_safe_row(c.execute("SELECT * FROM attempts WHERE run_id=? AND state='INTENT_RECORDED'",(run_id,)).fetchone())
+            self._admit(c, recovery_attempt=a['attempt_id'])
             c.execute("UPDATE attempts SET state='CLOSED' WHERE attempt_id=?",(a['attempt_id'],));c.execute("UPDATE runs SET state='CLOSED',revision=revision+1 WHERE run_id=?",(run_id,))
             self._event(c,lab,run_id,actor,'ABANDONED',a['attempt_id'],req.reason)
             result=self._view(c,lab,run_id);self._save_call(c,call,actor,lab,'abandon',run_id,a['attempt_id'],result);return result

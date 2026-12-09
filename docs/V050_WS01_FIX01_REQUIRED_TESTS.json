@@ -1,0 +1,15 @@
+{
+  "schema": "x509lab.v050-ws01-fix01-test-inventory/v1",
+  "baseline_commit": "fd6c09cc07814280357d4235ea06f5e7eb373ac2",
+  "baseline_required": 585,
+  "added_tests": [
+    "test_communication_recovery_capacity.RecoveryCapacity.test_four_attempts_recover_at_admission_limit",
+    "test_communication_recovery_capacity.RecoveryCapacity.test_key_use_and_failed_close_preserve_audit_and_capacity",
+    "test_communication_recovery_capacity.RecoveryCapacity.test_large_receipt_and_full_write_rollback",
+    "test_communication_recovery_capacity.RecoveryCapacity.test_legacy_deficit_is_readable_and_blocks_new_admission",
+    "test_communication_recovery_capacity.RecoveryCapacity.test_normal_admission_and_replay_preserve_other_reservations",
+    "test_communication_recovery_capacity.RecoveryCapacity.test_reservation_survives_process_kill_and_reopen",
+    "test_communication_recovery_capacity.RecoveryCapacity.test_retry_reserves_again_and_fencing_is_unchanged",
+    "test_communication_recovery_capacity.RecoveryCapacity.test_two_processes_compete_for_last_reservation"
+  ]
+}

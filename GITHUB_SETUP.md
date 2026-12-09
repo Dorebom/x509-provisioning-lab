@@ -18,4 +18,4 @@ Final tag: `v0.4.1` (only after the final gates).
 A receipt marked `EXTERNAL_APPROVAL_REQUIRED` is final-format build metadata, not a release approval. GitHub's automatic source archives are not the canonical source ZIP. Do not rewrite evidence or substitute an unverified regenerated archive.
 
 ## Current development: v0.5.0 WS-01
-Use dev/v050-ws01 from fixed v0.4.1. The previous release instructions below are historical. New matrix revision COMMUNICATION_FOUNDATION; use the x509lab-v0.5.0-ws01-validated-source artifact. ChatGPT technical review + owner approval; do not automatically request Copilot. See docs/V050_WS01_ja.md.
+Use dev/v050-ws01 at the fixed WS-01 commit fd6c09cc07814280357d4235ea06f5e7eb373ac2 for FIX01. The previous release instructions below are historical. Matrix revision COMMUNICATION_RECOVERY_CAPACITY_FIX01; use the x509lab-v0.5.0-ws01-fix01-validated-source artifact. ChatGPT R2 re-review + owner approval; do not automatically request Copilot. See docs/V050_WS01_FIX01_ja.md.
