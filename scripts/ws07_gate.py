@@ -10,8 +10,8 @@ else:
     from ws06_gate import inventory, check_inventory
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
-MIN_TESTS=535
-REVISION='RELEASE_FINALIZATION'
+MIN_TESTS=555
+REVISION='RELEASE_QUALITY_INIT_FIX'
 JUNCTION_IDS={
     'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
     'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
@@ -40,16 +40,28 @@ def rc2_required_ids():
         raise ValueError('Invalid RC2 test inventory')
     return old|set(ids)
 
-def required_ids():
+def v040_required_ids():
     old=rc2_required_ids()
     d=json.loads((ROOT/'docs/V040_FINAL_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
     ids=d['added_tests']
     if not (d['schema']=='x509lab.ws07-final-test-inventory/v1'
             and d['baseline_commit']=='51361d06ace32d69ae084dd02a809d33a87d2ea8'
             and d['baseline_required']==len(old)==532 and type(ids) is list
-            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==MIN_TESTS-len(old)
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==3
             and not old.intersection(ids)):
         raise ValueError('Invalid final test inventory')
+    return old|set(ids)
+
+def required_ids():
+    old=v040_required_ids()
+    d=json.loads((ROOT/'docs/V041_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=d['added_tests']
+    if not (d['schema']=='x509lab.v041-test-inventory/v1'
+            and d['baseline_commit']=='9fad991adef4dd80e30a285f246eab287fab354a'
+            and d['baseline_required']==len(old)==535 and type(ids) is list
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==MIN_TESTS-len(old)
+            and not old.intersection(ids)):
+        raise ValueError('Invalid v0.4.1 test inventory')
     return old|set(ids)
 
 def check_acceptance(cases, required):

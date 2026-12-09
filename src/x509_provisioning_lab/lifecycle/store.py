@@ -9,6 +9,9 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
+import errno
+import os
+import time
 import json
 import stat
 from ..v2.errors import LabError, require
@@ -19,7 +22,9 @@ from .models import Target, Intent, Transition, Attempt, FOUNDATION_EDGES
 
 REPOSITORY_NAME = 'lifecycle-repository'
 DB_NAME = 'lifecycle.sqlite3'
-RESERVED = {'v2-repository','fault-repository','lifecycle-repository','exports'}
+INIT_LOCK_NAME = 'lifecycle-repository.init.lock'
+_INIT_TIMEOUT_SECONDS = 60
+RESERVED = {'v2-repository','fault-repository','lifecycle-repository',INIT_LOCK_NAME,'exports'}
 MEMBERS = {DB_NAME, DB_NAME+'-journal', DB_NAME+'-wal', DB_NAME+'-shm'}
 # A scenario step attributes only target events committed by its own synchronous
 # execution context. Other threads/processes have no access to this collector.
@@ -153,6 +158,85 @@ def _regular(path, *, optional=False):
             'UNSAFE_PATH','Symbolic links or junctions are not allowed')
     require(stat.S_ISREG(s.st_mode) and s.st_nlink == 1,'LC_NOT_READY','Expected independent regular file',503)
 
+    return s
+
+
+def _try_init_lock(fd):
+    """Nonblocking OS lock; only contention is retryable. No PID/stale-file heuristic."""
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            # Windows byte-range locks may extend past EOF. Keep the file empty.
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK) or (os.name == 'nt' and exc.errno == errno.EDEADLK):
+            return False
+        raise
+    return True
+
+
+def _unlock_init(fd):
+    if os.name == 'nt':
+        import msvcrt
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+def _check_init_lock(path, fd):
+    s = _regular(path)
+    opened = os.fstat(fd)
+    require(stat.S_ISREG(opened.st_mode) and opened.st_nlink == 1
+            and not (getattr(opened, 'st_file_attributes', 0) & 0x400)
+            and s.st_size == opened.st_size == 0 and os.path.samestat(s, opened),
+            'LC_NOT_READY', 'Invalid lifecycle initialization lock; preserve for inspection', 503)
+
+
+@contextmanager
+def _initialization_lock(artifacts):
+    """Serialize fresh creation, migration and startup verification per repository.
+
+    Persistent empty sibling, never unlinked by a participating process. The OS
+    releases its lock on process exit; a leftover file is not proof of a crash.
+    An existing incomplete repository is still rejected, never recreated.
+    Only cooperating v0.4.1+ processes on local filesystems are supported.
+    """
+    path = artifacts / INIT_LOCK_NAME
+    fd = None
+    locked = False
+    try:
+        _guard(path)
+        flags = os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0)
+        try:
+            fd = os.open(path, flags | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            _regular(path)
+            fd = os.open(path, flags)
+        _check_init_lock(path, fd)
+        deadline = time.monotonic() + _INIT_TIMEOUT_SECONDS
+        while not _try_init_lock(fd):
+            remaining = deadline - time.monotonic()
+            require(remaining > 0, 'LC_NOT_READY', 'Lifecycle initialization lock timed out; restart after inspection', 503)
+            time.sleep(min(0.05, remaining))
+        locked = True
+        _check_init_lock(path, fd)
+        yield
+    except OSError as exc:
+        raise LabError('LC_NOT_READY', 'Lifecycle initialization unavailable; preserve for inspection', 503) from exc
+    finally:
+        if fd is not None:
+            try:
+                if locked:
+                    _unlock_init(fd)
+            finally:
+                os.close(fd)
+
 
 def _key_hash(key):
     require(type(key) is str and 1<=len(key)<=128 and key.isascii() and all(33<=ord(c)<=126 for c in key),
@@ -175,20 +259,24 @@ class LifecycleStore:
         self.db = self.base / DB_NAME
         self.limits = limits if limits is not None else LifecycleLimits()
         require(isinstance(self.limits,LifecycleLimits),'INVALID_LIFECYCLE_CONFIG','Invalid lifecycle limits')
-        try:
-            self.base.mkdir(mode=0o700)
-        except FileExistsError:
-            pass
-        else:
-            write_file(self.db,b'')
-            with self._connect(create=True) as c:
-                c.execute('BEGIN IMMEDIATE')
-                for sql in DDL: c.execute(sql)
-                c.execute(f'PRAGMA user_version={SCHEMA}')
-                c.commit()
-            sync_dir(self.base); sync_dir(self.artifacts)
-        self._migrate()
-        self.check_integrity()
+        # Acquire before mkdir: a second initializer waits for the first to
+        # finish instead of mistaking a directory-in-progress for corruption.
+        with _initialization_lock(self.artifacts):
+            _guard(self.base)
+            try:
+                self.base.mkdir(mode=0o700)
+            except FileExistsError:
+                pass
+            else:
+                write_file(self.db,b'')
+                with self._connect(create=True) as c:
+                    c.execute('BEGIN IMMEDIATE')
+                    for sql in DDL: c.execute(sql)
+                    c.execute(f'PRAGMA user_version={SCHEMA}')
+                    c.commit()
+                sync_dir(self.base); sync_dir(self.artifacts)
+            self._migrate()
+            self.check_integrity()
 
     def _migrate(self):
         # Only exact, healthy WS-01/02 schemas are eligible. BEGIN IMMEDIATE

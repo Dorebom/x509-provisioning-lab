@@ -1,0 +1,27 @@
+{
+  "schema": "x509lab.v041-test-inventory/v1",
+  "baseline_commit": "9fad991adef4dd80e30a285f246eab287fab354a",
+  "baseline_required": 535,
+  "added_tests": [
+    "test_v041_hardening.InitializationTests.test_crash_after_mkdir_releases_lock_but_preserves_incomplete",
+    "test_v041_hardening.InitializationTests.test_crash_before_mkdir_allows_fresh_initialization",
+    "test_v041_hardening.InitializationTests.test_crash_during_schema_does_not_recreate_db",
+    "test_v041_hardening.InitializationTests.test_disabled_does_not_create_lock",
+    "test_v041_hardening.InitializationTests.test_existing_healthy_repository_concurrent_open_and_retention",
+    "test_v041_hardening.InitializationTests.test_existing_legacy_migration_is_serialized",
+    "test_v041_hardening.InitializationTests.test_existing_missing_db_is_never_recreated",
+    "test_v041_hardening.InitializationTests.test_lock_namespace_reserved",
+    "test_v041_hardening.InitializationTests.test_lock_reparse_permission_and_io_errors_fail_closed",
+    "test_v041_hardening.InitializationTests.test_lock_timeout_is_bounded_and_does_not_modify_db",
+    "test_v041_hardening.InitializationTests.test_two_processes_first_initialization",
+    "test_v041_hardening.InitializationTests.test_unsafe_lock_hardlink_directory_nonempty_refused",
+    "test_v041_hardening.InitializationTests.test_unsafe_lock_real_link_refused",
+    "test_v041_hardening.OutcomeTests.test_error_followed_by_skip_or_failure",
+    "test_v041_hardening.OutcomeTests.test_expected_failure_and_unexpected_success",
+    "test_v041_hardening.OutcomeTests.test_failure_followed_by_skip",
+    "test_v041_hardening.OutcomeTests.test_success_and_partial_skip",
+    "test_v041_hardening.OutcomeTests.test_teardown_does_not_erase_failure",
+    "test_v041_release_gate.PatchGateTests.test_actual_v040_compatibility_evidence_required",
+    "test_v041_release_gate.PatchGateTests.test_v040_ids_retained_and_patch_id_substitution_refused"
+  ]
+}

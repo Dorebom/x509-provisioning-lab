@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.4.1 — Release Quality & Initialization Concurrency Fix
+
+- Address PR #3's two Medium review findings: aggregate per-test outcomes monotonically (ERROR > FAIL > other outcomes); skipped subtests cannot erase failure/error. CI process exit status and the exact allowed skip set still gate release.
+- Serialize Lifecycle initialization, migration and startup verification using a persistent, empty, reserved sibling lock file and OS locking (POSIX flock / Windows byte-range lock). Wait at most 60 seconds for contention. Reject incomplete DBs and unsafe lock files; no stale PID/file deletion and no automatic recreation of partial repositories.
+- Preserve all 535 v0.4.0 test IDs and add 20 (555 cumulative). Require 11 actual link checks and compatibility with four pinned historical sources, including v0.4.0. Preserve Normal/Fault/Lifecycle schemas 2/1/5, APIs and all RC2 safety controls. Upgrade offline; mixed-version concurrent initialization is not supported.
+- Keep the existing v0.4.0 tag unchanged. v0.4.1 requires its own CI, independent review and release approvals. Canonical source `x509-provisioning-lab_v0.4.1_SOURCE.zip`, receipt `WS07_V041_FIX` / `EXTERNAL_APPROVAL_REQUIRED` / `TEST_ONLY`. See [patch release guide](docs/V041_RELEASE_ja.md).
+
 ## v0.4.0 — Certificate Lifecycle Lab (final release format)
 
 - Retain RC2 certificate issuance, validity, simulated application, rollback, scenario safety and Fault Store behavior; Normal/Fault/Lifecycle schemas 2/1/5 are unchanged. Runtime version `0.4.0`.

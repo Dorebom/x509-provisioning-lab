@@ -22,8 +22,8 @@ if __package__:
 else:
     from ws07_gate import MIN_TESTS, REVISION, check_commit, check_outcomes, checked_out_commit
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = {(os, py): f'x509lab-v040-ws07-final-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
-LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm','test_fault_sidecar_journal','test_fault_sidecar_wal','test_fault_sidecar_shm'}
+EXPECTED = {(os, py): f'x509lab-v041-fix-{os}-py{py}' for os in ('ubuntu-latest', 'windows-latest') for py in ('3.11', '3.13')}
+LINKS = {'test_symlink_and_hardlink_refused', 'test_T19_paths_and_no_secret_export', 'test_25_symlink_key_rejected','test_lifecycle_real_link','test_lifecycle_sidecar_journal','test_lifecycle_sidecar_wal','test_lifecycle_sidecar_shm','test_fault_sidecar_journal','test_fault_sidecar_wal','test_fault_sidecar_shm','test_lifecycle_init_lock_real_link'}
 JUNCTIONS = {'test_windows_fault_junction_reserved', 'test_H12_real_windows_junction_rejected'}
 ARCHIVE = PACKAGE_STEM+'_SOURCE.zip'
 RECEIPT = PACKAGE_STEM+'_SOURCE_RECEIPT.json'

@@ -2,11 +2,15 @@
 
 [English](README.md) · [リリースノート](RELEASE_NOTES.md) · [セキュリティ](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.4.0 — Certificate Lifecycle Lab / WS-07 Final**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
+**Version 0.4.1 — Certificate Lifecycle Lab / Release Quality & Initialization Concurrency Fix**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
 
 > **試験専用（TEST ONLY）**。本番CAや一般的なRFC 5280完全検証器、実機の自動更新・復旧制御器ではありません。ラボCAをシステム信頼ストアへ登録せず、実運用の鍵や証明書を持ち込まず、インターネットに公開しないでください。異常生成とLifecycleは既定で無効です。
 
-> **正式版形式・外部承認必須**：0.4.0はRC2の安全性修正を維持し、正式版の検証ゲートを整備しています。ReceiptやCI合格は公開承認ではありません。[正式版公開ガイド](docs/V040_FINAL_RELEASE_ja.md)・[Lifecycle操作ガイド](docs/V040_WS05_ja.md)。
+> **正式版形式・外部承認必須**：0.4.1はv0.4.0の安全性修正を維持し、CI個別結果の誤記録とLifecycle並行初期化競合を修正します。ReceiptやCI合格は公開承認ではありません。[v0.4.1公開ガイド](docs/V041_RELEASE_ja.md)・[Lifecycle操作ガイド](docs/V040_WS05_ja.md)。
+
+## v0.4.0からの更新
+
+すべての旧版プロセスを停止し、リポジトリ全体をオフラインでバックアップした後、ローカルファイルシステム上でv0.4.1のみを起動してください。DBのスキーマ移行は不要です。Lifecycle有効化時に空の予約ファイル `artifacts/lifecycle-repository.init.lock` を生成します。複数プロセスの初期化・移行・起動時検査をOSロックで直列化するためのファイルであり、使用中に削除・置換しないでください。ロック待機上限は60秒です。異常が継続する場合は調査後に再起動し、既存の不完全なDBを作り直さないでください。旧版との同時初期化、ネットワークファイルシステム、Normal/Fault自身の初期化競合対策は対象外です。
 
 ## 主な機能
 
@@ -21,7 +25,7 @@
 
 ## インストール・起動
 
-新規checkoutまたは承認済み正式版（または公開前の検証済みビルドと明示したもの）の `x509-provisioning-lab_v0.4.0_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
+新規checkoutまたは承認済み正式版（または公開前の検証済みビルドと明示したもの）の `x509-provisioning-lab_v0.4.1_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
 Windows PowerShellでリポジトリ直下から実行します。
 
@@ -33,7 +37,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py run_tests.py
 ```
 
-バージョンは `0.4.0` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
+バージョンは `0.4.1` です。Linuxでは `.venv/bin/python` を使用できます（[英語README](README.md)参照）。
 
 ### 正常発行
 
@@ -78,7 +82,7 @@ $env:X509LAB_ENABLE_FAULTS = '1'
 & $py scripts/package_source.py --out-dir ../release-output
 ```
 
-`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価、責任者承認およびタグCIを経て実施します。[v0.4.0正式版公開ガイド](docs/V040_FINAL_RELEASE_ja.md)参照。RC2の証跡は最終ビルドの代替になりません。
+`--canonical` では検証済みメンバーから正規ZIPを再構築し、入力の全バイトと比較します。Receiptはビルド情報であり、独立承認の証明ではありません。正式公開は対象commitの4環境CI、再現性ジョブ、独立評価、責任者承認およびタグCIを経て実施します。[v0.4.1公開ガイド](docs/V041_RELEASE_ja.md)参照。v0.4.0の証跡は新ビルドの代替になりません。
 
 ## ドキュメント
 
@@ -89,6 +93,7 @@ $env:X509LAB_ENABLE_FAULTS = '1'
 | [異常系API／CLI](docs/V030_WS04_ja.md) | 24プロファイルの生成・検査・出力 |
 | [結合試験報告](docs/V030_WS05_ja.md) | ネイティブTLS、互換性、試験範囲 |
 | [RC2修正記録](docs/V030_WS06_RC2_ja.md) | ZIP厳格検証・回帰試験 |
+| [v0.4.1公開手順](docs/V041_RELEASE_ja.md) | レビュー修正、初期化排他、公開条件 |
 | [v0.4.0正式版公開手順](docs/V040_FINAL_RELEASE_ja.md) | 正式版形式、CI、証跡、独立レビュー |
 | [Lifecycle操作ガイド](docs/V040_WS05_ja.md) | 登録、更新、切戻し、シナリオ実行 |
 | [v0.3.0正式版公開手順（履歴）](docs/V030_FINAL_RELEASE_ja.md) | 旧版公開ゲート |

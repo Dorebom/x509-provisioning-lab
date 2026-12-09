@@ -174,7 +174,7 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'source commit mismatch'):
                 matrix.check(base, expected_source_commit=FIXTURE_COMMIT)
             r['source_commit']=FIXTURE_COMMIT;path.write_text(json.dumps(r), encoding='utf-8')
-            for revision in ('RC1', 'RC2', 'RELEASE_ASSESSMENT_RC1', 'RELEASE_ASSESSMENT_RC2', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK', 'FAILURE_ROLLBACK_FIX01', 'SCENARIO_API', 'INTEGRATION_COMPATIBILITY', 'INTEGRATION_COMPATIBILITY_FIX01'):
+            for revision in ('RC1', 'RC2', 'RELEASE_ASSESSMENT_RC1', 'RELEASE_ASSESSMENT_RC2', 'RELEASE_FINALIZATION', 'FINAL', 'FOUNDATION', 'FOUNDATION_FIX01', 'VALIDITY_GENERATION', 'CERTIFICATE_RENEWAL', 'FAILURE_ROLLBACK', 'FAILURE_ROLLBACK_FIX01', 'SCENARIO_API', 'INTEGRATION_COMPATIBILITY', 'INTEGRATION_COMPATIBILITY_FIX01'):
                 r['revision'] = revision
                 path.write_text(json.dumps(r), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, 'Invalid job evidence'):
@@ -212,7 +212,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = pkg.package(Path(d))
             self.assertEqual(r['archive'], matrix.ARCHIVE)
-            self.assertEqual(r['work_package'], 'WS07_FINAL')
+            self.assertEqual(r['work_package'], 'WS07_V041_FIX')
             self.assertEqual(r['review_status'], 'EXTERNAL_APPROVAL_REQUIRED')
             self.assertEqual(r['usage'], 'TEST_ONLY')
             self.assertEqual(json.loads((Path(d) / matrix.RECEIPT).read_text(encoding='utf-8'))['archive_sha256'], r['archive_sha256'])
