@@ -28,3 +28,5 @@ Communication Schema1/8 tables/DDL/lock名/API/CLIを変更しない。既存Nor
 ## 検証と完了ゲート
 
 `V050_WS01_REQUIRED_TESTS.json`（555+30）を保持し `V050_WS01_FIX01_REQUIRED_TESTS.json`（8）を追加。全593件必須。Linuxでは旧来のJunction 2件だけSKIP許容、Windowsは0 SKIP。新規テストは4 Labの実素材取得/満杯付近の復旧、通常受付停止と再送、実別process予約競合、Intent commit後強制終了と再起動、KEY_USE・失敗rollback、retry/fence、24KiB synthetic public_refsによるoverflowとSQLITE_FULL rollback、旧設定不足状態での読取り/新規拒否/明示復旧。旧版負対照の実行結果は外部EVIDENCE。旧5世代の互換性チェック、16実リンク、4環境Canonical ZIP比較を削らない。CI revision `COMMUNICATION_RECOVERY_CAPACITY_FIX01`、Artifact `x509lab-v0.5.0-ws01-fix01-validated-source`。CI合格後、固定SHAへのR2再レビュー・責任者承認。BC-01..05はEX-CM-001の公開前条件のまま。
+
+> 後続のCI不合格対応は [WS-01-FIX01-CI01](V050_WS01_FIX01_CI01_ja.md) を参照。上記はdev2時点の実装契約とCI履歴。

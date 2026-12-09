@@ -1,0 +1,12 @@
+{
+  "schema": "x509lab.v050-ws01-fix01-ci01-test-inventory/v1",
+  "baseline_commit": "586b075f1ac365e1714de6a0e4bac2bb37548a3b",
+  "baseline_required": 593,
+  "added_tests": [
+    "test_sqlite_sidecar_unlink_race.SidecarUnlinkRaceTests.test_real_commit_rollback_zero_link_then_absent",
+    "test_sqlite_sidecar_unlink_race.SidecarUnlinkRaceTests.test_required_members_never_treat_zero_link_as_absent",
+    "test_sqlite_sidecar_unlink_race.SidecarUnlinkRaceTests.test_zero_link_repeated_or_io_error_fails_closed",
+    "test_sqlite_sidecar_unlink_race.SidecarUnlinkRaceTests.test_zero_link_replacement_unsafe_objects_rejected",
+    "test_sqlite_sidecar_unlink_race.SidecarUnlinkRaceTests.test_zero_link_then_recreated_regular"
+  ]
+}

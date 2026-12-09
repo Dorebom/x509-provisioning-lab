@@ -209,3 +209,7 @@ Independent Schema1 metadata store, opt-in and scoped read-only API/CLI, fixed n
 
 ## v0.5.0.dev2 — WS-01-FIX01 (development)
 Recovery capacity reservation for R2-CM-001. Normal admission preserves per-attempt KEY_USE and abandonment page budgets; protected recovery may release only its own reservation under the SQLite write lock. Schema 1 and all 585 prior test IDs retained; 8 added. Native TLS still unavailable. GitHub matrix and R2 re-review pending; not publication approval.
+
+## v0.5.0.dev3 — WS-01-FIX01-CI01 (development)
+
+Handle the last-link unlink race in optional SQLite sidecars for Fault, Lifecycle and Communication by bounded, non-following re-observation. Required files, hardlinks, reparse points and I/O errors remain fail-closed. Retain all 593 previous test IDs and require five new regression IDs. No schema, API or capacity-policy change. Full matrix CI, R2 re-review and owner approval are still required.

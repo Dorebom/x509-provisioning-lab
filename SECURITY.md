@@ -66,3 +66,7 @@ Communication is opt-in and isolated; no data-plane listener or worker is implem
 
 ## v0.5.0 WS-01-FIX01
 Ordinary admission reserves page headroom for unresolved communication attempts. Existing intents reconstructed on reopen; recovery remains explicit. All cooperating writers must use the same FIX01 implementation and limits. Offline upgrade only; legacy quota deficits may require offline investigation if recovery cannot fit. This protects the configured SQLite database page quota, not physical disk space or all possible I/O failure. See docs/V050_WS01_FIX01_ja.md.
+
+### SQLite sidecar unlink observations (v0.5.0.dev3)
+
+A regular non-reparse optional sidecar observed with zero links is re-checked without following links, at most eight observations. Confirmed absence or a valid replacement regular file is accepted; persistent zero-link observations, unsafe replacement objects and I/O errors fail closed. The main DB, initialization lock and artifact files retain the original strict checks. This is not protection against malicious same-user filesystem substitution.

@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from cryptography.hazmat.primitives import serialization as ser
 from cryptography.exceptions import UnsupportedAlgorithm
 from ..v2.errors import LabError, require
-from ..v2.store import canonical, digest, safe_id, check_path, write_file, sync_dir, uid
+from ..v2.store import canonical, digest, safe_id, check_path, write_file, sync_dir, uid, lstat_sqlite_member
 from ..v2.pki import now, iso
 from . import SCHEMA
 from .catalog import expected_for
@@ -73,11 +73,12 @@ def _guard(path):
 
 def _regular(path, *, optional=False):
     # SQLite can unlink an auxiliary file during another connection's commit.
-    # Inspect the leaf once, without following it; absence is acceptable only
+    # Inspect without following links; recheck a zero-link sidecar snapshot.
+    # Absence is acceptable only
     # for the three optional sidecars, never for the DB or run artifacts.
     p=Path(path).absolute()
     _guard(p.parent)
-    try: s=p.lstat()
+    try: s=lstat_sqlite_member(p, optional=optional)
     except FileNotFoundError as exc:
         if optional:return None
         raise LabError('FAULT_ARTIFACT_CORRUPT','Expected regular file missing',409) from exc

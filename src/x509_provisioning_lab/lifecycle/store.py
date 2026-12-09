@@ -15,7 +15,7 @@ import time
 import json
 import stat
 from ..v2.errors import LabError, require
-from ..v2.store import canonical, digest, safe_id, check_path, write_file, sync_dir, uid
+from ..v2.store import canonical, digest, safe_id, check_path, write_file, sync_dir, uid, lstat_sqlite_member
 from ..v2.pki import now, iso
 from . import SCHEMA
 from .models import Target, Intent, Transition, Attempt, FOUNDATION_EDGES
@@ -143,13 +143,13 @@ def _guard(path):
 
 
 def _regular(path, *, optional=False):
-    # Validate ancestors independently; inspect the leaf once without following
-    # links. SQLite may unlink a sidecar on another connection's COMMIT/ROLLBACK.
+    # Validate ancestors independently; never follow the leaf. SQLite may unlink
+    # a sidecar on another connection's COMMIT/ROLLBACK (including nlink=0).
     # Absence is permitted only for the three caller-selected sidecars, not DB.
     path = Path(path).absolute()
     _guard(path.parent)
     try:
-        s = path.lstat()
+        s = lstat_sqlite_member(path, optional=optional)
     except FileNotFoundError:
         if optional:
             return

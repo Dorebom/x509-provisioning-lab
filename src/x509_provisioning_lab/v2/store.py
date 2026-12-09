@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+import stat
 import uuid
 from .errors import LabError, require
 from ..paths import is_link_or_reparse
@@ -39,6 +40,23 @@ def check_path(p):
     for part in reversed([p,*p.parents]):
         require(not is_link_or_reparse(part),'UNSAFE_PATH','Symbolic links or junctions are not allowed')
     return p
+
+def lstat_sqlite_member(path, *, optional=False):
+    """Recheck a transient unlinked regular SQLite sidecar, never follow links.
+
+    On POSIX, lstat can resolve an inode just before SQLite unlinks its last
+    name, then report st_nlink == 0. Only the caller-selected optional SQLite
+    sidecars may disappear. Recheck the name to detect replacement objects;
+    never accept a zero-link snapshot as an existing valid file. All other
+    types, link counts and I/O errors are left to the original strict checks.
+    Bound the number of observations so persistent anomalies fail closed.
+    """
+    for _ in range(8):
+        info = path.lstat()
+        if not (optional and stat.S_ISREG(info.st_mode) and info.st_nlink == 0
+                and not (getattr(info, 'st_file_attributes', 0) & 0x400)):
+            return info
+    return info  # still zero: caller rejects it (not a confirmed absence)
 
 def write_file(p,data):
     check_path(p)
