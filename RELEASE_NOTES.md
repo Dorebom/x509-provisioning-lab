@@ -219,3 +219,6 @@ Owner-approved WS-01 baseline; isolated internal loopback TLS/mTLS worker, TLS 1
 
 ## v0.5.0.dev5 — WS-02B Native TLS Safety (development)
 Classify confirmed certificate/policy rejection separately from inconclusive worker errors and generic I/O failures. Add durable, bounded worker slots with independent supervisor/worker leases and nonce binding, framed parent-liveness pipe, bounded output capture, restart cleanup and up to four concurrent Labs. Retain 610 prior IDs and add 13. WS-02 remains open pending detailed design reconciliation, matrix CI, R2 review and owner approval. See docs/V050_WS02B_ja.md.
+
+## v0.5.0.dev6 — WS-02C Formal Native TLS acceptance candidate
+Implements the WS-00 v1.1.0 CT-11..17 scope: dual-ended fresh nonce probe, observed Leaf fingerprints, fixed HTTPS GET `/probe` and header/body limits, mutual authorization rendezvous before application data, explicit single-peer internal start/status/stop with local-only observations, role/port/lease and deadline limits. Retains 623 prior mandatory tests and adds 16; all four CI environments and owner approval remain required. See docs/V050_WS02C_ja.md.

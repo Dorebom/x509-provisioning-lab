@@ -1,0 +1,70 @@
+{
+  "schema": "x509lab.v050-ws02c-test-inventory/v1",
+  "baseline_commit": "f037a69cd9b8ed5c9e21f14547afa8e728b4b56d",
+  "baseline_required": 623,
+  "design_revision": "1.1.0",
+  "design_archive_sha256": "cf81e9f5023f468ff95f9e7f19c4770138db9b99c0a6f876535c8e8cc7f42062",
+  "acceptance_sha256": "c8fa683aa4bd757f642c1a1a9ac2928193eb8306c9def41a7aaa735f0b694a39",
+  "work_packages_sha256": "c6a9a3f9c21019101aa6dc4d185b1d86feaafcde3822e338f61bf961f1f95984",
+  "added_tests": [
+    "test_communication_ws02c.WS02C.test_ct07_parent_killed_after_tls_before_commit",
+    "test_communication_ws02c.WS02C.test_ct09_private_workspace_and_peer_secret_absence",
+    "test_communication_ws02c.WS02C.test_ct11_tls12_both_directions",
+    "test_communication_ws02c.WS02C.test_ct12_tls13_both_directions",
+    "test_communication_ws02c.WS02C.test_ct13_mtls_both_versions",
+    "test_communication_ws02c.WS02C.test_ct14_mtls_reverse_both_versions",
+    "test_communication_ws02c.WS02C.test_ct15_disallowed_http_requests_actual_peer",
+    "test_communication_ws02c.WS02C.test_ct15_https_matrix_nonce",
+    "test_communication_ws02c.WS02C.test_ct15_response_body_limit_and_wrong_nonce",
+    "test_communication_ws02c.WS02C.test_ct16_explicit_stop_and_replay",
+    "test_communication_ws02c.WS02C.test_ct16_external_dut_client_peer_server",
+    "test_communication_ws02c.WS02C.test_ct16_idle_timeout_and_no_external_observation",
+    "test_communication_ws02c.WS02C.test_ct16_peer_client_external_dut_server",
+    "test_communication_ws02c.WS02C.test_ct16_peer_input_constraints_and_external_key_absent",
+    "test_communication_ws02c.WS02C.test_ct16_stop_active_tls_and_single_accept",
+    "test_communication_ws02c.WS02C.test_ct17_missing_client_cert_blocks_both_payloads"
+  ],
+  "ct_mapping": {
+    "CT-07": [
+      "test_communication_ws02c.WS02C.test_ct07_parent_killed_after_tls_before_commit"
+    ],
+    "CT-09": [
+      "test_communication_ws02c.WS02C.test_ct09_private_workspace_and_peer_secret_absence"
+    ],
+    "CT-11": [
+      "test_communication_ws02c.WS02C.test_ct11_tls12_both_directions"
+    ],
+    "CT-12": [
+      "test_communication_ws02c.WS02C.test_ct12_tls13_both_directions"
+    ],
+    "CT-13": [
+      "test_communication_ws02c.WS02C.test_ct13_mtls_both_versions"
+    ],
+    "CT-14": [
+      "test_communication_ws02c.WS02C.test_ct14_mtls_reverse_both_versions"
+    ],
+    "CT-15": [
+      "test_communication_ws02c.WS02C.test_ct15_https_matrix_nonce",
+      "test_communication_ws02c.WS02C.test_ct15_disallowed_http_requests_actual_peer",
+      "test_communication_ws02c.WS02C.test_ct15_response_body_limit_and_wrong_nonce"
+    ],
+    "CT-16": [
+      "test_communication_ws02c.WS02C.test_ct16_external_dut_client_peer_server",
+      "test_communication_ws02c.WS02C.test_ct16_peer_client_external_dut_server",
+      "test_communication_ws02c.WS02C.test_ct16_explicit_stop_and_replay",
+      "test_communication_ws02c.WS02C.test_ct16_idle_timeout_and_no_external_observation",
+      "test_communication_ws02c.WS02C.test_ct16_peer_input_constraints_and_external_key_absent",
+      "test_communication_ws02c.WS02C.test_ct16_stop_active_tls_and_single_accept"
+    ],
+    "CT-17": [
+      "test_communication_ws02c.WS02C.test_ct17_missing_client_cert_blocks_both_payloads"
+    ],
+    "CT-10": [
+      "test_communication_ws02c.WS02C.test_ct16_explicit_stop_and_replay",
+      "test_communication_ws02c.WS02C.test_ct16_idle_timeout_and_no_external_observation",
+      "test_communication_ws02c.WS02C.test_ct15_disallowed_http_requests_actual_peer",
+      "test_communication_ws02c.WS02C.test_ct15_response_body_limit_and_wrong_nonce",
+      "test_communication_ws02c.WS02C.test_ct16_stop_active_tls_and_single_accept"
+    ]
+  }
+}

@@ -13,6 +13,7 @@ import uuid
 from ..v2.errors import LabError, require
 from ..v2.store import check_path, write_file, sync_dir, canonical
 from ..lifecycle.store import _regular, _check_init_lock, _try_init_lock, _unlock_init
+from .workspace import secure_workspace
 
 RUNTIME_NAME = 'native-runtime'
 MAX_SLOTS = 4
@@ -164,6 +165,7 @@ def claim(base, lab, run_id, intent, stack: ExitStack, *, validate_owner=None):
                     continue
                 prior=owner(directory)
                 if prior is not None and validate_owner is not None:validate_owner(prior)
+                secure_workspace(directory,apply=True)
                 clean(directory, metadata=True)
                 r = {'lab':lab,'run_id':run_id,'attempt_id':intent['attempt_id'],
                      'fence':intent['fence'],'nonce':uuid.uuid4().hex}

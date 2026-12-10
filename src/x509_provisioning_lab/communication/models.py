@@ -26,6 +26,20 @@ class Endpoint(Model):
     role: Literal['dut','peer']
     source: SourceRef | None = None
 
+class SinglePeer(Model):
+    """The Lab acts as Peer; external DUT is on literal IPv4 loopback only.
+
+    Server bind defaults to ephemeral port; client must pin a nonzero port.
+    No host, URL, path or externally supplied worker parameters.
+    """
+    side: Literal['client','server']
+    port: Annotated[int, Field(ge=0, le=65535)] = 0
+    @model_validator(mode='after')
+    def port_required(self):
+        if self.side == 'client' and not self.port:
+            raise ValueError('Single-peer client requires a nonzero port')
+        return self
+
 class Plan(Model):
     mode: Literal['tls','mtls']
     protocol: Literal['tls_echo','https']
@@ -36,8 +50,13 @@ class Plan(Model):
     server_root_id: CaId | None = None
     server_identity: ReferenceIdentity
     client_identity: ReferenceIdentity | None = None
+    # Omit only this optional extension: historical canonical plan/request
+    # hashes must remain identical after an offline upgrade.
+    single_peer: SinglePeer | None = Field(default=None, exclude_if=lambda x: x is None)
     @model_validator(mode='after')
     def validate_plan(self):
+        if self.single_peer and getattr(self, self.single_peer.side).role != 'peer':
+            raise ValueError('Single-peer local endpoint must be the Peer role')
         if self.client.role == self.server.role or self.server.source is None or self.server_identity.type not in ('DNS','IP'):
             raise ValueError('Distinct roles and server source/DNS or IP identity required')
         if self.mode == 'mtls':
@@ -59,3 +78,7 @@ class Abandon(Model):
     def require_quiescence(self):
         if self.quiesced is not True:raise ValueError('Explicit quiescence required')
         return self
+
+class PeerStop(Model):
+    expected_revision: Annotated[int, Field(ge=0, le=2**31-1)]
+    attempt_id: Annotated[str, StringConstraints(pattern=r'^catt-[a-f0-9]{32}$')]

@@ -11,7 +11,7 @@ from ..v2.errors import LabError, require
 from ..v2.store import canonical, digest, check_path, uid, write_file, sync_dir
 from ..v2.pki import now, iso
 from ..lifecycle.store import _initialization_lock, _regular, _key_hash, RESERVED
-from .models import Plan, Start, Abandon
+from .models import Plan, Start, Abandon, PeerStop
 from .native import NativeResult, validate_result
 from .native_runtime import RUNTIME_NAME
 from . import SCHEMA
@@ -222,18 +222,23 @@ class CommunicationStore:
             require(not c.execute("""SELECT 1 FROM runs r WHERE (r.state='INTENT_RECORDED') != EXISTS(SELECT 1 FROM attempts a WHERE a.run_id=r.run_id AND a.state='INTENT_RECORDED')
                 OR NOT EXISTS(SELECT 1 FROM source_refs s WHERE s.run_id=r.run_id) OR NOT EXISTS(SELECT 1 FROM run_steps s WHERE s.run_id=r.run_id)""").fetchone(),'CM_NOT_READY','Communication journal inconsistency',503)
             require(not c.execute("""SELECT 1 FROM calls c LEFT JOIN results r USING(call_id) WHERE (c.action='begin' AND c.attempt_id IS NULL) OR (c.action!='begin' AND r.call_id IS NULL)""").fetchone(),'CM_NOT_READY','Incomplete communication receipt',503)
+            require(not c.execute("SELECT 1 FROM calls c WHERE c.action='peer-stop' AND NOT EXISTS(SELECT 1 FROM calls b JOIN results r USING(call_id) WHERE b.attempt_id=c.attempt_id AND b.action='begin')").fetchone(),'CM_NOT_READY','Missing peer begin receipt',503)
             # A completed begin receipt is new in WS-02; validate its bound
             # attempt and immutable recipe. Old unresolved/abandoned intents
             # still have no begin result. Never treat an intent as a verdict.
-            for row in c.execute("""SELECT c.run_id,c.lab,c.attempt_id,c.actor,a.state,a.fence,a.actor AS attempt_actor,r.response,p.plan
+            for row in c.execute("""SELECT c.run_id,c.lab,c.attempt_id,c.actor,a.state,a.fence,a.actor AS attempt_actor,r.response,p.plan,s.public_refs
                 FROM calls c JOIN results r USING(call_id) JOIN attempts a ON a.attempt_id=c.attempt_id
-                JOIN runs u ON u.run_id=c.run_id JOIN recipes p ON p.recipe_id=u.recipe_id WHERE c.action='begin'"""):
+                JOIN runs u ON u.run_id=c.run_id JOIN recipes p ON p.recipe_id=u.recipe_id JOIN source_refs s ON s.run_id=u.run_id WHERE c.action='begin'"""):
                 try:
                     receipt=json.loads(row['response'])
                     result=NativeResult.model_validate(receipt['native_result'])
                     require(row['state']=='CLOSED' and row['actor']==row['attempt_actor'] and receipt['run_id']==row['run_id'] and receipt['attempt_id']==row['attempt_id'] and receipt['fence']==row['fence'] and receipt['state']=='CLOSED' and receipt['worker_started'] is True and receipt['verdict']==result.verdict,'CM_NOT_READY','Invalid native receipt binding',503)
-                    validate_result(Plan.model_validate_json(row['plan']),result)
+                    validate_result(Plan.model_validate_json(row['plan']),result,pins=json.loads(row['public_refs']))
                     require(result.verdict!='ERROR','CM_NOT_READY','Inconclusive native receipt',503)
+                    stops=c.execute("SELECT c.actor,c.lab,c.run_id,r.response FROM calls c JOIN results r USING(call_id) WHERE c.attempt_id=? AND c.action='peer-stop'",(row['attempt_id'],)).fetchall()
+                    require(len(stops)<=1 and (result.verdict!='STOPPED' or len(stops)==1)
+                            and all(result.observed_side and st['actor']==row['actor'] and st['lab']==row['lab'] and st['run_id']==row['run_id'] and st['response']==row['response'] for st in stops),
+                            'CM_NOT_READY','Invalid peer stop receipt',503)
                     require(c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(row['attempt_id'],)).fetchone() is not None and not c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='ABANDONED'",(row['attempt_id'],)).fetchone(),'CM_NOT_READY','Invalid native receipt audit',503)
                 except (KeyError,TypeError,ValueError,LabError) as exc:
                     raise LabError('CM_NOT_READY','Invalid native receipt; preserve for inspection',503) from exc
@@ -351,7 +356,7 @@ class CommunicationStore:
             self._event(c,lab,run_id,actor,'ABANDONED',a['attempt_id'],req.reason)
             result=self._view(c,lab,run_id);self._save_call(c,call,actor,lab,'abandon',run_id,a['attempt_id'],result);return result
 
-    def complete_native(self,actor,lab,run_id,attempt_id,fence,result):
+    def complete_native(self,actor,lab,run_id,attempt_id,fence,result,*,stop_call=None):
         """Commit a bounded result only after trusted supervisor confirmed exit.
 
         Reuses the close reservation: fewer index writes than abandon, and the
@@ -365,12 +370,23 @@ class CommunicationStore:
             require(c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(attempt_id,)).fetchone() is not None,'CM_UNKNOWN','Missing key audit',409)
             row=_safe_row(c.execute("SELECT call_id FROM calls WHERE attempt_id=? AND action='begin'",(attempt_id,)).fetchone())
             plan=c.execute('SELECT p.plan FROM recipes p JOIN runs r USING(recipe_id) WHERE r.run_id=?',(run_id,)).fetchone()[0]
-            result=validate_result(Plan.model_validate_json(plan),result)
-            require(result.classification=='v2' and result.verdict!='ERROR','CM_UNKNOWN','Inconclusive or legacy native result',409)
+            plan=Plan.model_validate_json(plan)
+            pins=json.loads(c.execute('SELECT public_refs FROM source_refs WHERE run_id=?',(run_id,)).fetchone()[0])
+            result=validate_result(plan,result,pins=pins)
+            require(result.classification=='v3' and result.verdict!='ERROR','CM_UNKNOWN','Inconclusive or legacy native result',409)
+            require(result.verdict!='STOPPED' or stop_call is not None,'CM_UNKNOWN','Missing explicit stop request',409)
+            if stop_call is not None:
+                stop_actor,req,key=stop_call
+                require(plan.single_peer is not None and stop_actor==actor and isinstance(req,PeerStop)
+                        and req.attempt_id==attempt_id and req.expected_revision==self._run(c,lab,run_id)['revision'],
+                        'CM_CONFLICT','Invalid stop binding',409)
+                stop_id=self._call(c,stop_actor,lab,'peer-stop',[run_id,req.model_dump(mode='json')],key)
+                require(stop_id[3] is None,'CM_CONFLICT','Unexpected stop replay',409)
             self._admit(c,recovery_attempt=attempt_id)
             c.execute("UPDATE attempts SET state='CLOSED' WHERE attempt_id=?",(attempt_id,))
             c.execute("UPDATE runs SET state='CLOSED',revision=revision+1 WHERE run_id=?",(run_id,))
             receipt={'run_id':run_id,'attempt_id':attempt_id,'fence':fence,'revision':self._run(c,lab,run_id)['revision'],'state':'CLOSED','worker_started':True,'verdict':result.verdict,'native_result':result.model_dump(mode='json'),'test_only':True}
             require(len(canonical(receipt))<=1024,'CM_LIMIT','Native receipt exceeds reserved size',429)
             c.execute('INSERT INTO results VALUES(?,?)',(row['call_id'],_json(receipt)))
+            if stop_call is not None:self._save_call(c,stop_id,stop_actor,lab,'peer-stop',run_id,attempt_id,receipt)
             return receipt

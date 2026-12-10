@@ -52,15 +52,16 @@ def _anchor(tx,lab,root_id):
     require(pki.fp(cert)==row['manifest']['fingerprint_sha256'],'CM_SOURCE_DRIFT','Root fingerprint mismatch',409)
     return {'id':root_id,'fingerprint':pki.fp(cert),'sha256':digest(files['root.cert.pem']),'revoked_at':row['revoked_at'],'reason':row['reason']},files['root.cert.pem'],total
 
-def _resolve(tx,lab,endpoint,purpose,identity,*,material=False):
+def _resolve(tx,lab,endpoint,purpose,identity,*,material=False,local_key=True):
     ref=endpoint.source
     row=tx.record(ref.id)
     require(row['lab']==lab and row['kind']=='set','NOT_FOUND','Certificate set not found',404)
     m=row['manifest']
     require(m['kind']==endpoint.role and m['role'] in (purpose,'dual'),'CM_NOT_APPLICABLE','Source role or usage mismatch',409)
-    require(m['key_exportable'] and 'leaf.key.pem' in row['hashes'],'CM_KEY_UNAVAILABLE','External CSR key is not available',409)
+    if local_key:
+        require(m['key_exportable'] and 'leaf.key.pem' in row['hashes'],'CM_KEY_UNAVAILABLE','External CSR key is not available',409)
     require({'leaf.cert.pem','root.cert.pem','certificate-chain.pem','request.csr.pem','manifest.json'}<=set(row['hashes']),'CM_SOURCE_DRIFT','Required source members missing',409)
-    files,total=_record_files(tx,row,PUBLIC,need_key=material)
+    files,total=_record_files(tx,row,PUBLIC,need_key=material and local_key)
     leaf=cert_from(files['leaf.cert.pem']);require(pki.fp(leaf)==m['fingerprint_sha256'],'CM_SOURCE_DRIFT','Leaf fingerprint mismatch',409)
     issuer=tx.record(m['issuer_object_id']);root,root_pem,root_bytes=_anchor(tx,lab,m['root_id'])
     require(issuer['lab']==lab and issuer['kind'] in ('root','issuer'),'NOT_FOUND','Issuer not found',404)
@@ -86,7 +87,7 @@ def _resolve(tx,lab,endpoint,purpose,identity,*,material=False):
          'issuer_revoked_at':issuer['revoked_at'],'issuer_reason':issuer['reason'],'root':root,'fingerprint':m['fingerprint_sha256'],
          'revoked_at':row['revoked_at'],'reason':row['reason'],'public_hashes':{n:digest(b) for n,b in files.items() if n in PUBLIC}}
     # Store the key hash only inside the private pin digest, not as a public field.
-    private_digest=digest(canonical([pin,row['hashes']['leaf.key.pem']]))
+    private_digest=digest(canonical([pin,row['hashes'].get('leaf.key.pem') if local_key else None]))
     return pin,private_digest,({k:v for k,v in files.items() if k in ('leaf.key.pem','certificate-chain.pem','root.cert.pem')} if material else None),total+root_bytes
 
 def resolve(normal,scope,lab,plan,*,fault_enabled=False,lifecycle_enabled=False,material=False):
@@ -106,12 +107,12 @@ def resolve(normal,scope,lab,plan,*,fault_enabled=False,lifecycle_enabled=False,
             tx.lab(lab);pins={};internal={};materials={};total=0
             for side,ep,identity in [('client',plan.client,plan.client_identity),('server',plan.server,plan.server_identity)]:
                 if ep.source is not None:
-                    p,h,m,size=_resolve(tx,lab,ep,side,identity,material=material);pins[side]=p;internal[side]=h;total+=size
+                    p,h,m,size=_resolve(tx,lab,ep,side,identity,material=material,local_key=not plan.single_peer or plan.single_peer.side==side);pins[side]=p;internal[side]=h;total+=size
                     if m is not None:materials[side]=m
             for side,rid in [('client',plan.client_root_id),('server',plan.server_root_id)]:
                 if rid is not None:
                     pin,pem,size=_anchor(tx,lab,rid);pins[side+'_trust']=pin;total+=size
-                    if material:materials[side+'_trust']=pem
+                    if material and (not plan.single_peer or plan.single_peer.side==side):materials[side+'_trust']=pem
             require(total<=MAX_MATERIAL,'CM_LIMIT','Combined source material exceeds byte limit',413)
             return pins,digest(canonical([pins,internal])),materials
     except (OSError,ValueError,KeyError,TypeError,x509.ExtensionNotFound,InvalidSignature,UnsupportedAlgorithm) as exc:

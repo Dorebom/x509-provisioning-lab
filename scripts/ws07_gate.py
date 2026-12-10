@@ -10,8 +10,8 @@ else:
     from ws06_gate import inventory, check_inventory
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
-MIN_TESTS=623
-REVISION='COMMUNICATION_NATIVE_TLS_WS02B'
+MIN_TESTS=639
+REVISION='COMMUNICATION_NATIVE_TLS_WS02C'
 JUNCTION_IDS={
     'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
     'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
@@ -114,7 +114,7 @@ def ws02a_required_ids():
     return old|set(ids)
 
 
-def required_ids():
+def ws02b_required_ids():
     old=ws02a_required_ids()
     d=json.loads((ROOT/'docs/V050_WS02B_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
     ids=d['added_tests']
@@ -122,8 +122,25 @@ def required_ids():
             and d['baseline_commit']=='71cd833d2521947f9f1948437d1934c156beb552'
             and d['baseline_required']==len(old)==610 and type(ids) is list
             and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==13
-            and not old.intersection(ids) and len(old)+len(ids)==MIN_TESTS):
+            and not old.intersection(ids) and len(old)+len(ids)==623):
         raise ValueError('Invalid WS-02B safety inventory')
+    return old|set(ids)
+
+
+def required_ids():
+    old=ws02b_required_ids()
+    d=json.loads((ROOT/'docs/V050_WS02C_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=d['added_tests']; mapping=d['ct_mapping']
+    if not (d['schema']=='x509lab.v050-ws02c-test-inventory/v1'
+            and d['baseline_commit']=='f037a69cd9b8ed5c9e21f14547afa8e728b4b56d'
+            and d['baseline_required']==len(old)==623 and d['design_revision']=='1.1.0'
+            and type(ids) is list and all(type(s) is str and s for s in ids)
+            and len(ids)==len(set(ids))==16 and not old.intersection(ids)
+            and len(old)+len(ids)==MIN_TESTS
+            and set(mapping)=={f'CT-{i:02d}' for i in range(11,18)}|{'CT-07','CT-09','CT-10'}
+            and all(type(v) is list and v and set(v)<=set(ids) for v in mapping.values())
+            and set().union(*map(set,mapping.values()))==set(ids)):
+        raise ValueError('Invalid WS-02C CT traceability or test inventory')
     return old|set(ids)
 
 

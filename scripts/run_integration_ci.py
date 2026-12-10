@@ -1,4 +1,4 @@
-"""Run v0.5.0 WS-02B platform-local suite with explicit skip policy and source packaging.
+"""Run v0.5.0 WS-02C platform-local suite with explicit skip policy and source packaging.
 
 This is a CI evidence producer, not an independent release approval. A Windows
 job must actually exercise both Junction tests. OpenSSL CLI must be version 3+.
@@ -39,9 +39,9 @@ def main():
     args=parser.parse_args();out=args.out_dir.resolve()
     if out==ROOT or out.is_relative_to(ROOT):parser.error('Evidence must be outside checkout')
     out.mkdir(parents=True,exist_ok=True)
-    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-02B','revision':REVISION,'at':datetime.now(timezone.utc).isoformat(),
+    result={'schema':'x509lab.integration-ci/v1','work_package':'WS-02C','revision':REVISION,'at':datetime.now(timezone.utc).isoformat(),
             'python':platform.python_version(),'platform':platform.platform(),'ssl':ssl.OPENSSL_VERSION,
-            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-02B internal native TLS safety candidate. WS-00 detailed design/official CT reconciliation and R2/owner approval remain open. Parent-loss recovery is scoped to cooperative local processes; OS hard hangs and physical disk failure are not guaranteed.']}
+            'sqlite':sqlite3.sqlite_version,'status':'FAIL','checks':{},'limitations':['WS-02C internal native TLS safety candidate. WS-00 v1.1.0 CT-11..17 mapped; 4-environment CI, R2 and owner approval still required for completion. Parent-loss recovery is scoped to cooperative local processes; OS hard hangs and physical disk failure are not guaranteed.']}
     errors=[]
     # Timestamp-based pyc caches can survive an overlay extraction of a
     # reproducible ZIP when both mtime and source length match. A fresh cache
@@ -126,7 +126,7 @@ def main():
                             receipt['archive']!=PACKAGE_STEM+'_SOURCE.zip' or
                             receipt.get('work_package')!=WORK_PACKAGE or
                             receipt.get('review_status')!=REVIEW_STATUS):
-                            errors.append('Wrong WS-02B build metadata')
+                            errors.append('Wrong WS-02C build metadata')
                         import hashlib
                         if hashlib.sha256((ROOT/'MANIFEST.sha256').read_bytes()).hexdigest()!=receipt['manifest_sha256']:
                             errors.append('Committed source manifest differs from generated manifest')
