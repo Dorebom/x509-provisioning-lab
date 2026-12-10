@@ -19,3 +19,6 @@ A receipt marked `EXTERNAL_APPROVAL_REQUIRED` is final-format build metadata, no
 
 ## Current development: v0.5.0 WS-01
 Use dev/v050-ws01 at the fixed FIX01 commit 586b075f1ac365e1714de6a0e4bac2bb37548a3b for FIX01-CI01. The previous release instructions below are historical. Matrix revision COMMUNICATION_RECOVERY_CAPACITY_FIX01_CI01; use the x509lab-v0.5.0-ws01-fix01-ci01-validated-source artifact. ChatGPT R2 re-review + owner approval; do not automatically request Copilot. See docs/V050_WS01_FIX01_CI01_ja.md and docs/V050_WS01_FIX01_ja.md.
+
+## Current development candidate: WS-02A
+Branch dev/v050-ws02a from owner-approved WS-01 commit 98eebac488b86d114ac89e1cc3f5f14b2c308fc0. Apply only the matching patch. Revision COMMUNICATION_NATIVE_TLS_WS02A, 610 mandatory IDs, final artifact x509lab-v0.5.0-ws02a-validated-source. Candidate only; original WS-02 ticket reconciliation and R2/owner approval remain pending.

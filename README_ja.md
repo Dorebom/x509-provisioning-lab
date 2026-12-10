@@ -1,10 +1,10 @@
 # X.509 Provisioning Lab — 日本語ガイド
 
-> **現在は開発版 0.5.0.dev3 / WS-01-FIX01-CI01 Recovery Capacity & SQLite Sidecar Race Fix**。実TLS・mTLS通信は未実装。下記のv0.4.1説明は互換機能・履歴。新機能は [CI01ガイド](docs/V050_WS01_FIX01_CI01_ja.md)・[FIX01ガイド](docs/V050_WS01_FIX01_ja.md)・[WS-01ガイド](docs/V050_WS01_ja.md)・[承認記録](docs/V050_WS00_APPROVAL.json)参照。GitHub CIとChatGPT技術レビュー・責任者承認が必要。
+> **開発版 0.5.0.dev4 / WS-02A Native TLS内部候補**。WS-01責任者承認済み。loopback実TLS/mTLS内部実行を追加、公開実行API/CLIは未実装。 [WS-02A範囲・制約](docs/V050_WS02A_ja.md)・[WS-01完了承認](docs/V050_WS01_COMPLETION_APPROVAL.json)。WS-02工程は未完了。
 
 [English](README.md) · [リリースノート](RELEASE_NOTES.md) · [セキュリティ](SECURITY.md) · [Releases](https://github.com/Dorebom/x509-provisioning-lab/releases)
 
-**Version 0.5.0.dev3 — WS-01-FIX01-CI01 Recovery Capacity & SQLite Sidecar Race Fix**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
+**Version 0.5.0.dev4 — WS-02A Native TLS内部候補**。ローカルの開発・結合試験用に、Root CA／中間CA、DUT・Peerの証明書発行・更新、24種類の異常証明書生成・検査を行うPythonツールです。REST API、Swagger UI、CLIから操作できます。
 
 > **試験専用（TEST ONLY）**。本番CAや一般的なRFC 5280完全検証器、実機の自動更新・復旧制御器ではありません。ラボCAをシステム信頼ストアへ登録せず、実運用の鍵や証明書を持ち込まず、インターネットに公開しないでください。異常生成とLifecycleは既定で無効です。
 
@@ -27,7 +27,7 @@
 
 ## インストール・起動
 
-新規checkoutまたは承認済み正式版（または公開前の検証済みビルドと明示したもの）の `x509-provisioning-lab_v0.5.0_WS01_FIX01_CI01_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
+新規checkoutまたは承認済み正式版（または公開前の検証済みビルドと明示したもの）の `x509-provisioning-lab_v0.5.0_WS02A_SOURCE.zip` を使用します。GitHubが自動生成するSource code ZIPとは異なります。Python 3.11以上、厳格な全試験にはGit・OpenSSL CLI 3以上が必要です。CI対象はWindows／Ubuntu × Python 3.11／3.13です。
 
 Windows PowerShellでリポジトリ直下から実行します。
 

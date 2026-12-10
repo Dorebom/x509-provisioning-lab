@@ -12,6 +12,7 @@ from ..v2.store import canonical, digest, check_path, uid, write_file, sync_dir
 from ..v2.pki import now, iso
 from ..lifecycle.store import _initialization_lock, _regular, _key_hash, RESERVED
 from .models import Plan, Start, Abandon
+from .native import NativeResult, validate_result
 from . import SCHEMA
 
 REPOSITORY_NAME='communication-repository'
@@ -217,7 +218,21 @@ class CommunicationStore:
             require(c.execute('PRAGMA quick_check').fetchone()[0]=='ok' and not c.execute('PRAGMA foreign_key_check').fetchone(),'CM_NOT_READY','Communication DB integrity failure',503)
             require(not c.execute("""SELECT 1 FROM runs r WHERE (r.state='INTENT_RECORDED') != EXISTS(SELECT 1 FROM attempts a WHERE a.run_id=r.run_id AND a.state='INTENT_RECORDED')
                 OR NOT EXISTS(SELECT 1 FROM source_refs s WHERE s.run_id=r.run_id) OR NOT EXISTS(SELECT 1 FROM run_steps s WHERE s.run_id=r.run_id)""").fetchone(),'CM_NOT_READY','Communication journal inconsistency',503)
-            require(not c.execute("""SELECT 1 FROM calls c LEFT JOIN results r USING(call_id) WHERE (c.action='begin' AND (c.attempt_id IS NULL OR r.call_id IS NOT NULL)) OR (c.action!='begin' AND r.call_id IS NULL)""").fetchone(),'CM_NOT_READY','Incomplete communication receipt',503)
+            require(not c.execute("""SELECT 1 FROM calls c LEFT JOIN results r USING(call_id) WHERE (c.action='begin' AND c.attempt_id IS NULL) OR (c.action!='begin' AND r.call_id IS NULL)""").fetchone(),'CM_NOT_READY','Incomplete communication receipt',503)
+            # A completed begin receipt is new in WS-02; validate its bound
+            # attempt and immutable recipe. Old unresolved/abandoned intents
+            # still have no begin result. Never treat an intent as a verdict.
+            for row in c.execute("""SELECT c.run_id,c.lab,c.attempt_id,c.actor,a.state,a.fence,a.actor AS attempt_actor,r.response,p.plan
+                FROM calls c JOIN results r USING(call_id) JOIN attempts a ON a.attempt_id=c.attempt_id
+                JOIN runs u ON u.run_id=c.run_id JOIN recipes p ON p.recipe_id=u.recipe_id WHERE c.action='begin'"""):
+                try:
+                    receipt=json.loads(row['response'])
+                    result=NativeResult.model_validate(receipt['native_result'])
+                    require(row['state']=='CLOSED' and row['actor']==row['attempt_actor'] and receipt['run_id']==row['run_id'] and receipt['attempt_id']==row['attempt_id'] and receipt['fence']==row['fence'] and receipt['state']=='CLOSED' and receipt['worker_started'] is True and receipt['verdict']==result.verdict,'CM_NOT_READY','Invalid native receipt binding',503)
+                    validate_result(Plan.model_validate_json(row['plan']),result)
+                    require(c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(row['attempt_id'],)).fetchone() is not None and not c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='ABANDONED'",(row['attempt_id'],)).fetchone(),'CM_NOT_READY','Invalid native receipt audit',503)
+                except (KeyError,TypeError,ValueError,LabError) as exc:
+                    raise LabError('CM_NOT_READY','Invalid native receipt; preserve for inspection',503) from exc
         return {'status':'OK','schema':SCHEMA,'stage':'WS01','network_enabled':False,'test_only':True}
     def _run(self,c,lab,run_id):
         return _safe_row(c.execute('SELECT * FROM runs WHERE lab=? AND run_id=?',(lab,run_id)).fetchone())
@@ -225,9 +240,15 @@ class CommunicationStore:
         r=self._run(c,lab,run_id);refs=c.execute('SELECT public_refs FROM source_refs WHERE run_id=?',(run_id,)).fetchone()
         a=c.execute('SELECT attempt_id,fence,state FROM attempts WHERE run_id=? ORDER BY fence DESC LIMIT 1',(run_id,)).fetchone()
         # An intent without a result is ambiguous even if a caller saw the initial response.
-        return {'run_id':run_id,'lab':lab,'state':'UNKNOWN' if r['state']=='INTENT_RECORDED' else r['state'],'revision':r['revision'],
+        result={'run_id':run_id,'lab':lab,'state':'UNKNOWN' if r['state']=='INTENT_RECORDED' else r['state'],'revision':r['revision'],
                 'verdict':'UNKNOWN' if r['state'] in ('INTENT_RECORDED','CLOSED') else 'NOT_RUN','source_refs':json.loads(refs[0]),
                 'attempt':dict(a) if a else None,'worker_started':False,'test_only':True}
+        if a and a['state']=='CLOSED':
+            receipt=c.execute("SELECT r.response FROM calls c JOIN results r USING(call_id) WHERE c.attempt_id=? AND c.action='begin'",(a['attempt_id'],)).fetchone()
+            if receipt:
+                native=NativeResult.model_validate(json.loads(receipt[0])['native_result'])
+                result.update(verdict=native.verdict,worker_started=True,native_result=native.model_dump(mode='json'))
+        return result
     def status(self,lab,run_id):
         with self.transaction() as c:return self._view(c,lab,run_id)
     def plan(self,lab,run_id):
@@ -317,3 +338,26 @@ class CommunicationStore:
             c.execute("UPDATE attempts SET state='CLOSED' WHERE attempt_id=?",(a['attempt_id'],));c.execute("UPDATE runs SET state='CLOSED',revision=revision+1 WHERE run_id=?",(run_id,))
             self._event(c,lab,run_id,actor,'ABANDONED',a['attempt_id'],req.reason)
             result=self._view(c,lab,run_id);self._save_call(c,call,actor,lab,'abandon',run_id,a['attempt_id'],result);return result
+
+    def complete_native(self,actor,lab,run_id,attempt_id,fence,result):
+        """Commit a bounded result only after trusted supervisor confirmed exit.
+
+        Reuses the close reservation: fewer index writes than abandon, and the
+        receipt is bounded below the fixed 1 KiB receipt overhead in FIX01.
+        A commit failure retains the intent (UNKNOWN). run_steps remains the
+        WS-01 historical dispatch marker; verdict comes from the begin receipt.
+        """
+        require(isinstance(result,NativeResult),'CM_UNKNOWN','Invalid native result',409)
+        with self.transaction(True,recovery=True) as c:
+            self._active(c,actor,lab,run_id,attempt_id,fence)
+            require(c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(attempt_id,)).fetchone() is not None,'CM_UNKNOWN','Missing key audit',409)
+            row=_safe_row(c.execute("SELECT call_id FROM calls WHERE attempt_id=? AND action='begin'",(attempt_id,)).fetchone())
+            plan=c.execute('SELECT p.plan FROM recipes p JOIN runs r USING(recipe_id) WHERE r.run_id=?',(run_id,)).fetchone()[0]
+            result=validate_result(Plan.model_validate_json(plan),result)
+            self._admit(c,recovery_attempt=attempt_id)
+            c.execute("UPDATE attempts SET state='CLOSED' WHERE attempt_id=?",(attempt_id,))
+            c.execute("UPDATE runs SET state='CLOSED',revision=revision+1 WHERE run_id=?",(run_id,))
+            receipt={'run_id':run_id,'attempt_id':attempt_id,'fence':fence,'revision':self._run(c,lab,run_id)['revision'],'state':'CLOSED','worker_started':True,'verdict':result.verdict,'native_result':result.model_dump(mode='json'),'test_only':True}
+            require(len(canonical(receipt))<=1024,'CM_LIMIT','Native receipt exceeds reserved size',429)
+            c.execute('INSERT INTO results VALUES(?,?)',(row['call_id'],_json(receipt)))
+            return receipt

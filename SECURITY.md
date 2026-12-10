@@ -70,3 +70,6 @@ Ordinary admission reserves page headroom for unresolved communication attempts.
 ### SQLite sidecar unlink observations (v0.5.0.dev3)
 
 A regular non-reparse optional sidecar observed with zero links is re-checked without following links, at most eight observations. Confirmed absence or a valid replacement regular file is accepted; persistent zero-link observations, unsafe replacement objects and I/O errors fail closed. The main DB, initialization lock and artifact files retain the original strict checks. This is not protection against malicious same-user filesystem substitution.
+
+## v0.5.0 WS-02A internal native candidate
+Loopback-only test worker, no public dispatch. Only encrypted disposable Leaf material, no CA keys. Explicit trust, peer policy, bounded worker/socket deadlines and shutdown. Do not declare offline quiescence until worker exit and temporary material have been inspected after supervisor loss. See docs/V050_WS02A_ja.md for limitations.

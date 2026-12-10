@@ -20,10 +20,10 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT_NAME = "x509-provisioning-lab"
-VERSION = "0.5.0.dev3"
+VERSION = "0.5.0.dev4"
 TARGET_RELEASE = "0.5.0"
-WORK_PACKAGE = "WS01_FIX01_CI01_SIDECAR_RACE"
-PACKAGE_STEM = f"{ROOT_NAME}_v{TARGET_RELEASE}_WS01_FIX01_CI01"
+WORK_PACKAGE = "WS02A_NATIVE_TLS_INTERNAL"
+PACKAGE_STEM = f"{ROOT_NAME}_v{TARGET_RELEASE}_WS02A"
 # Build metadata is not independent approval; the same bytes are published only
 # after external gates pass. Do not rewrite a tested ZIP to mark it approved.
 REVIEW_STATUS = "DEVELOPMENT_BUILD"

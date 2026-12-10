@@ -7,10 +7,10 @@ from test_ws06_integration_gate import synthetic_compatibility
 class CommunicationGateTests(unittest.TestCase):
     def test_previous_555_and_new_ids_cannot_be_substituted(self):
         old=ws07_gate.v041_required_ids();required=ws07_gate.required_ids()
-        prior=ws07_gate.ws01_required_ids();self.assertEqual(len(old),555);self.assertEqual(len(prior),585);self.assertEqual(len(required),ws07_gate.MIN_TESTS);fix01=ws07_gate.fix01_required_ids();self.assertEqual(len(fix01),593);self.assertTrue(old<prior<fix01<required)
+        prior=ws07_gate.ws01_required_ids();self.assertEqual(len(old),555);self.assertEqual(len(prior),585);self.assertEqual(len(required),ws07_gate.MIN_TESTS);fix01=ws07_gate.fix01_required_ids();self.assertEqual(len(fix01),593);ci01=ws07_gate.ci01_required_ids();self.assertEqual(len(ci01),598);self.assertTrue(old<prior<fix01<ci01<required)
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'progress.txt'
-            for ids,ok in [(required,True),((required-{sorted(prior-old)[0]})|{'test_other.substitute'},False),((required-{sorted(fix01-prior)[0]})|{'test_other.substitute'},False),((required-{sorted(required-fix01)[0]})|{'test_other.substitute'},False)]:
+            for ids,ok in [(required,True),((required-{sorted(prior-old)[0]})|{'test_other.substitute'},False),((required-{sorted(fix01-prior)[0]})|{'test_other.substitute'},False),((required-{sorted(ci01-fix01)[0]})|{'test_other.substitute'},False),((required-{sorted(required-ci01)[0]})|{'test_other.substitute'},False)]:
                 path.write_text(''.join(json.dumps({'event':'START','test':t})+'\n'+json.dumps({'event':'FINISH','test':t,'seconds':.1,'outcome':'PASS'})+'\n' for t in sorted(ids)),encoding='utf-8')
                 if ok:self.assertEqual(ws07_gate.check_outcomes(path,len(ids),True)['required_total'],len(required))
                 else:

@@ -213,3 +213,6 @@ Recovery capacity reservation for R2-CM-001. Normal admission preserves per-atte
 ## v0.5.0.dev3 — WS-01-FIX01-CI01 (development)
 
 Handle the last-link unlink race in optional SQLite sidecars for Fault, Lifecycle and Communication by bounded, non-following re-observation. Required files, hardlinks, reparse points and I/O errors remain fail-closed. Retain all 593 previous test IDs and require five new regression IDs. No schema, API or capacity-policy change. Full matrix CI, R2 re-review and owner approval are still required.
+
+## v0.5.0.dev4 — WS-02A (development candidate)
+Owner-approved WS-01 baseline; isolated internal loopback TLS/mTLS worker, TLS 1.2/1.3, fixed echo/HTTPS, audited durable result. Existing 598 IDs retained; 12 added. WS-02 not closed. See docs/V050_WS02A_ja.md.

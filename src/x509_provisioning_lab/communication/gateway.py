@@ -1,4 +1,5 @@
-"""WS-01 trusted internal commands and read-only public capabilities."""
+"""Trusted internal communication commands; public transport remains read-only."""
+import ssl
 from ..v2.errors import LabError,require
 from ..v2 import pki
 from ..v2.service import cert_from
@@ -6,6 +7,9 @@ from .scope import CommunicationScope
 from .models import Plan,Start,Abandon
 from .store import CommunicationStore,Limits
 from .source import resolve
+from .native import run_native
+from .store import LOCK_NAME
+from ..lifecycle.store import _initialization_lock
 
 class CommunicationGateway:
     def __init__(self,normal,*,enabled=False,limits=None,fault_mode=False,lifecycle_mode=False):
@@ -27,7 +31,7 @@ class CommunicationGateway:
     def capabilities(self,scope,lab):
         self._access(scope,lab).check_integrity()
         return {'version':1,'stage':'WS01','test_only':True,'network_enabled':False,'implemented':['readiness','capabilities','internal_normal_pinning','internal_intent','internal_abandon'],
-                'planned_tls_versions':['1.2','1.3'],'native_tls_available':False,'fault_adapter_available':False,'lifecycle_adapter_available':False,'mqtt_available':False,'lan_available':False}
+                'planned_tls_versions':['1.2','1.3'],'native_tls_available':False,'internal_native_tls_available':ssl.HAS_TLSv1_2 and ssl.HAS_TLSv1_3,'fault_adapter_available':False,'lifecycle_adapter_available':False,'mqtt_available':False,'lan_available':False}
     def _resolve(self,scope,lab,plan,*,material=False):return resolve(self.normal,scope,lab,plan,fault_enabled=self.fault_mode,lifecycle_enabled=self.lifecycle_mode,material=material)
     def create_run(self,scope,lab,plan,key):
         s=self._access(scope,lab,private=True);require(isinstance(plan,Plan),'INVALID_REQUEST','Expected Plan',422);plan=Plan.model_validate(plan)
@@ -63,4 +67,30 @@ class CommunicationGateway:
         return m
     def abandon(self,scope,lab,run_id,req,key):
         s=self._access(scope,lab,lookup=True,admin=True);require(isinstance(req,Abandon),'INVALID_REQUEST','Expected Abandon',422);req=Abandon.model_validate(req)
-        return s.abandon(scope.actor,lab,run_id,req,key)
+        # Cooperating supervisors hold the same OS lock while a worker runs.
+        # After supervisor loss, explicit offline quiescence remains required.
+        with _initialization_lock(s.artifacts,lock_name=LOCK_NAME):
+            return s.abandon(scope.actor,lab,run_id,req,key)
+
+    def execute_native(self,scope,lab,run_id,req,key):
+        """Internal only. Intent -> audited encrypted material -> isolated TLS -> receipt.
+
+        No public dispatch endpoint, arbitrary network endpoint, or auto-retry.
+        Serialize actual workers and administrative abandon on this repository
+        for this first implementation; database active limits remain intact.
+        """
+        s=self._access(scope,lab,lookup=True,private=True)
+        require(isinstance(req,Start),'INVALID_REQUEST','Expected Start',422);req=Start.model_validate(req)
+        with _initialization_lock(s.artifacts,lock_name=LOCK_NAME):
+            old=s.replay(scope.actor,lab,'begin',[run_id,req.model_dump(mode='json')],key)
+            if old is not None:return old
+            # Reject already revoked normal sources before dispatch (not a
+            # substitute for CRL/OCSP verification or a virtual clock).
+            pins=s.status(lab,run_id)['source_refs']
+            for pin in pins.values():
+                require(not pin.get('revoked_at') and not pin.get('issuer_revoked_at') and not pin.get('root',{}).get('revoked_at'),'CM_NOT_APPLICABLE','Revoked normal source',409)
+            plan,_=s.plan(lab,run_id)
+            intent=self.begin_intent(scope,lab,run_id,req,key)
+            material=self.acquire_material(scope,lab,run_id,intent['attempt_id'],intent['fence'])
+            result=run_native(plan,material,self.normal.secrets.leaf)
+            return s.complete_native(scope.actor,lab,run_id,intent['attempt_id'],intent['fence'],result)

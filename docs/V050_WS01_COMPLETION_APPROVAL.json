@@ -1,0 +1,16 @@
+{
+  "schema": "x509lab.ws01-completion-approval/v1",
+  "date_jst": "2026-12-10",
+  "approved_by": "project owner (user in ChatGPT)",
+  "user_instruction": "WS-01を責任者承認します。\nWS-02 Native TLSを進めて。",
+  "commit": "98eebac488b86d114ac89e1cc3f5f14b2c308fc0",
+  "tree": "8507ec35ca30d96821ec0bc1854ddef4441b23ea",
+  "ci_run": 48424919086,
+  "r2_review": "WS-01 R2 REVIEW 002",
+  "ws01": "CLOSED",
+  "ws02_start": "GO",
+  "publication": "NOT_APPROVED",
+  "exceptions_open": [
+    "EX-CM-001 / BC-01..05"
+  ]
+}

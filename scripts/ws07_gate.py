@@ -10,8 +10,8 @@ else:
     from ws06_gate import inventory, check_inventory
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
-MIN_TESTS=598
-REVISION='COMMUNICATION_RECOVERY_CAPACITY_FIX01_CI01'
+MIN_TESTS=610
+REVISION='COMMUNICATION_NATIVE_TLS_WS02A'
 JUNCTION_IDS={
     'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
     'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
@@ -88,7 +88,7 @@ def fix01_required_ids():
     return old|set(ids)
 
 
-def required_ids():
+def ci01_required_ids():
     old=fix01_required_ids()
     d=json.loads((ROOT/'docs/V050_WS01_FIX01_CI01_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
     ids=d['added_tests']
@@ -96,8 +96,21 @@ def required_ids():
             and d['baseline_commit']=='586b075f1ac365e1714de6a0e4bac2bb37548a3b'
             and d['baseline_required']==len(old)==593 and type(ids) is list
             and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==5
-            and not old.intersection(ids) and len(old)+len(ids)==MIN_TESTS):
+            and not old.intersection(ids) and len(old)+len(ids)==598):
         raise ValueError('Invalid FIX01-CI01 sidecar race test inventory')
+    return old|set(ids)
+
+
+def required_ids():
+    old=ci01_required_ids()
+    d=json.loads((ROOT/'docs/V050_WS02A_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=d['added_tests']
+    if not (d['schema']=='x509lab.v050-ws02a-test-inventory/v1'
+            and d['baseline_commit']=='98eebac488b86d114ac89e1cc3f5f14b2c308fc0'
+            and d['baseline_required']==len(old)==598 and type(ids) is list
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==12
+            and not old.intersection(ids) and len(old)+len(ids)==MIN_TESTS):
+        raise ValueError('Invalid WS-02A native TLS inventory')
     return old|set(ids)
 
 

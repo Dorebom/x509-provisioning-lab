@@ -1,0 +1,19 @@
+{
+  "schema": "x509lab.v050-ws02a-test-inventory/v1",
+  "baseline_commit": "98eebac488b86d114ac89e1cc3f5f14b2c308fc0",
+  "baseline_required": 598,
+  "added_tests": [
+    "test_communication_native.NativeTLS.test_durable_receipt_and_replay",
+    "test_communication_native.NativeTLS.test_keylog_environment_and_material_absent_after_worker",
+    "test_communication_native.NativeTLS.test_native_matrix_tls_mtls_versions_protocols",
+    "test_communication_native.NativeTLS.test_native_receipt_at_soft_limit",
+    "test_communication_native.NativeTLS.test_no_private_permission_or_revoked_source",
+    "test_communication_native.NativeTLS.test_real_worker_crash_after_handshake",
+    "test_communication_native.NativeTLS.test_result_rejected_on_wrong_fence_and_no_key_audit",
+    "test_communication_native.NativeTLS.test_worker_error_preserves_intent_and_fence",
+    "test_communication_native.NativeTLS.test_worker_exit_failure_no_receipt",
+    "test_communication_native.NativeTLS.test_worker_result_malformed_or_inconsistent",
+    "test_communication_native.NativeTLS.test_wrong_trust_is_native_failure",
+    "test_communication_native.NativeTLS.test_wrong_uri_is_post_handshake_policy_failure"
+  ]
+}
