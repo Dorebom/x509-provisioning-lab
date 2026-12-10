@@ -86,10 +86,28 @@ def _request_hash(action,body):return digest(canonical([action,body]))
 # with the size of the hard cap, and budget twice the variable receipt payload
 # (including 1 KiB for the bounded IDs/state/revision and record overhead).
 # Revisit these bounds before adding worker effects or changing the schema.
-def _attempt_budget(page_size, hard_pages, refs_bytes, key_used):
-    growth = 4 + max(0, (hard_pages.bit_length() - 9 + 2) // 3)
+def _is_peer_plan(value):
+    try:return Plan.model_validate_json(value).single_peer is not None
+    except (ValueError,TypeError) as exc:raise LabError('CM_NOT_READY','Invalid stored plan; preserve for inspection',503) from exc
+
+
+def _page_growth(hard_pages):
+    return 4 + max(0, (hard_pages.bit_length() - 9 + 2) // 3)
+
+
+def _stop_intent_budget(hard_pages):
+    # calls table + two indexes; the request is a fixed hash, not raw JSON.
+    return 3 * _page_growth(hard_pages)
+
+
+def _attempt_budget(page_size, hard_pages, refs_bytes, key_used, peer=False, stop_pending=False):
+    growth = _page_growth(hard_pages)
     receipt_pages = (refs_bytes + 1024 + (page_size - 64) - 1) // (page_size - 64)
-    return (0 if key_used else 2 * growth, 9 * growth + 2 * receipt_pages)
+    # Single-peer attempts reserve the additional durable Stop call and a
+    # second bounded (<=1 KiB) result, even at the normal admission cap.
+    stop_receipt_pages = (1024 + (page_size - 64) - 1) // (page_size - 64)
+    extra = (2 * growth + 2 * stop_receipt_pages + (0 if stop_pending else _stop_intent_budget(hard_pages))) if peer else 0
+    return (0 if key_used else 2 * growth, 9 * growth + 2 * receipt_pages + extra)
 
 
 def _page_count(c):
@@ -158,10 +176,13 @@ class CommunicationStore:
         hard = self.limits.max_db_bytes // page_size
         require(_page_count(c) <= hard, 'CM_LIMIT', 'Communication repository byte quota reached', 429)
         reservations = {
-            r['attempt_id']: _attempt_budget(page_size, hard, r['refs_bytes'], r['key_used'])
+            r['attempt_id']: _attempt_budget(page_size, hard, r['refs_bytes'], r['key_used'],
+                                             _is_peer_plan(r['plan']), r['stop_pending'])
             for r in c.execute("""SELECT a.attempt_id, length(CAST(s.public_refs AS BLOB)) AS refs_bytes,
-                EXISTS(SELECT 1 FROM events e WHERE e.attempt_id=a.attempt_id AND e.kind='KEY_USE') AS key_used
-                FROM attempts a JOIN source_refs s USING(run_id) WHERE a.state='INTENT_RECORDED'""")
+                EXISTS(SELECT 1 FROM events e WHERE e.attempt_id=a.attempt_id AND e.kind='KEY_USE') AS key_used,
+                EXISTS(SELECT 1 FROM calls k WHERE k.attempt_id=a.attempt_id AND k.action='peer-stop') AS stop_pending,p.plan
+                FROM attempts a JOIN source_refs s USING(run_id) JOIN runs u USING(run_id)
+                JOIN recipes p ON p.recipe_id=u.recipe_id WHERE a.state='INTENT_RECORDED'""")
         }
         return page_size, hard, reservations
 
@@ -169,7 +190,7 @@ class CommunicationStore:
     def _reserved(reservations):
         return sum(key + close for key, close in reservations.values())
 
-    def _admit(self, c, *, new_run=None, recovery_attempt=None, key_use=False):
+    def _admit(self, c, *, new_run=None, recovery_attempt=None, key_use=False, stop_intent=False):
         # Called only after BEGIN IMMEDIATE, after replay/authorization and
         # before any mutation. Other cooperating writers cannot race this
         # calculation. Normal writes may never consume outstanding reserves.
@@ -177,15 +198,16 @@ class CommunicationStore:
         reserved = self._reserved(reservations)
         pages = _page_count(c)
         if new_run is not None:
-            refs_bytes = c.execute('SELECT length(CAST(public_refs AS BLOB)) FROM source_refs WHERE run_id=?', (new_run,)).fetchone()[0]
-            reserved += sum(_attempt_budget(page_size, hard, refs_bytes, False))
+            row = c.execute('SELECT length(CAST(s.public_refs AS BLOB)),p.plan FROM source_refs s JOIN runs u USING(run_id) JOIN recipes p USING(recipe_id) WHERE s.run_id=?', (new_run,)).fetchone()
+            reserved += sum(_attempt_budget(page_size, hard, row[0], False, _is_peer_plan(row[1])))
         if recovery_attempt is not None:
             key, close = reservations[recovery_attempt]
-            released = key if key_use else key + close
+            released = _stop_intent_budget(hard) if stop_intent else key if key_use else key + close
             # A pre-FIX01 repository may already lack headroom. Permit a
             # best-effort protected recovery within the hard cap, but do not
             # admit normal work or worsen its reservation deficit (post-check).
             if pages + reserved > hard:
+                require(not stop_intent, 'CM_LIMIT', 'Insufficient stop reservation; no worker effect', 429)
                 _set_page_cap(c, hard)
                 return
             reserved -= released
@@ -221,8 +243,24 @@ class CommunicationStore:
             require(c.execute('PRAGMA quick_check').fetchone()[0]=='ok' and not c.execute('PRAGMA foreign_key_check').fetchone(),'CM_NOT_READY','Communication DB integrity failure',503)
             require(not c.execute("""SELECT 1 FROM runs r WHERE (r.state='INTENT_RECORDED') != EXISTS(SELECT 1 FROM attempts a WHERE a.run_id=r.run_id AND a.state='INTENT_RECORDED')
                 OR NOT EXISTS(SELECT 1 FROM source_refs s WHERE s.run_id=r.run_id) OR NOT EXISTS(SELECT 1 FROM run_steps s WHERE s.run_id=r.run_id)""").fetchone(),'CM_NOT_READY','Communication journal inconsistency',503)
-            require(not c.execute("""SELECT 1 FROM calls c LEFT JOIN results r USING(call_id) WHERE (c.action='begin' AND c.attempt_id IS NULL) OR (c.action!='begin' AND r.call_id IS NULL)""").fetchone(),'CM_NOT_READY','Incomplete communication receipt',503)
-            require(not c.execute("SELECT 1 FROM calls c WHERE c.action='peer-stop' AND NOT EXISTS(SELECT 1 FROM calls b JOIN results r USING(call_id) WHERE b.attempt_id=c.attempt_id AND b.action='begin')").fetchone(),'CM_NOT_READY','Missing peer begin receipt',503)
+            require(not c.execute("""SELECT 1 FROM calls c LEFT JOIN results r USING(call_id) WHERE (c.action='begin' AND c.attempt_id IS NULL) OR (c.action NOT IN ('begin','peer-stop') AND r.call_id IS NULL)""").fetchone(),'CM_NOT_READY','Incomplete communication receipt',503)
+            # A stop call is now a durable intent. It may remain unresolved
+            # after a crash and even after explicit abandonment. Never create
+            # a result or retry the effect based solely on that intent.
+            for row in c.execute("""SELECT k.call_id,k.attempt_id,k.actor,k.lab,k.run_id,a.state,a.actor AS attempt_actor,a.lab AS attempt_lab,
+                p.plan,z.response FROM calls k LEFT JOIN attempts a ON a.attempt_id=k.attempt_id
+                JOIN runs u ON u.run_id=k.run_id JOIN recipes p ON p.recipe_id=u.recipe_id
+                LEFT JOIN results z ON z.call_id=k.call_id WHERE k.action='peer-stop'"""):
+                require(row['attempt_id'] is not None and row['actor']==row['attempt_actor'] and row['lab']==row['attempt_lab']
+                        and _is_peer_plan(row['plan'])
+                        and c.execute("SELECT count(*) FROM calls WHERE attempt_id=? AND action='peer-stop'",(row['attempt_id'],)).fetchone()[0]==1
+                        and c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(row['attempt_id'],)).fetchone() is not None,
+                        'CM_NOT_READY','Invalid peer stop intent binding',503)
+                begin=c.execute("SELECT z.response FROM calls b LEFT JOIN results z USING(call_id) WHERE b.attempt_id=? AND b.action='begin'",(row['attempt_id'],)).fetchone()
+                require(begin is not None and ((row['response'] is not None and row['state']=='CLOSED' and row['response']==begin[0])
+                        or (row['response'] is None and begin[0] is None and (row['state']=='INTENT_RECORDED' or
+                            c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='ABANDONED'",(row['attempt_id'],)).fetchone() is not None))),
+                        'CM_NOT_READY','Invalid peer stop receipt or unresolved intent',503)
             # A completed begin receipt is new in WS-02; validate its bound
             # attempt and immutable recipe. Old unresolved/abandoned intents
             # still have no begin result. Never treat an intent as a verdict.
@@ -356,11 +394,35 @@ class CommunicationStore:
             self._event(c,lab,run_id,actor,'ABANDONED',a['attempt_id'],req.reason)
             result=self._view(c,lab,run_id);self._save_call(c,call,actor,lab,'abandon',run_id,a['attempt_id'],result);return result
 
+    def reserve_peer_stop(self,actor,lab,run_id,req,key,fence):
+        """Claim the idempotency key before any stop notification/effect.
+
+        All competing calls share the unique actor/lab/key index. The stop
+        call itself is the durable intent; no schema or historical rewrite.
+        On loss of the owner, an unresolved call replays UNKNOWN, never stops
+        a new worker. Recovery uses explicit quiescence and a new key/fence.
+        """
+        require(isinstance(req,PeerStop),'INVALID_REQUEST','Expected PeerStop',422)
+        req=PeerStop.model_validate(req)
+        body=[run_id,req.model_dump(mode='json')]
+        with self.transaction(True,recovery=True) as c:
+            call=self._call(c,actor,lab,'peer-stop',body,key)
+            if call[3] is not None:return call[3]
+            self._active(c,actor,lab,run_id,req.attempt_id,fence)
+            require(self._run(c,lab,run_id)['revision']==req.expected_revision,'CM_CONFLICT','Stale peer revision',409)
+            plan=c.execute('SELECT p.plan FROM recipes p JOIN runs r USING(recipe_id) WHERE r.run_id=?',(run_id,)).fetchone()[0]
+            require(Plan.model_validate_json(plan).single_peer is not None,'CM_CONFLICT','Expected single-peer attempt',409)
+            require(c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(req.attempt_id,)).fetchone() is not None,'CM_CONFLICT','Peer not dispatched',409)
+            require(not c.execute("SELECT 1 FROM calls WHERE attempt_id=? AND action='peer-stop'",(req.attempt_id,)).fetchone(),'CM_CONFLICT','Stop already reserved for attempt',409)
+            self._admit(c,recovery_attempt=req.attempt_id,stop_intent=True)
+            self._save_call(c,call,actor,lab,'peer-stop',run_id,req.attempt_id)
+            return None
+
     def complete_native(self,actor,lab,run_id,attempt_id,fence,result,*,stop_call=None):
         """Commit a bounded result only after trusted supervisor confirmed exit.
 
-        Reuses the close reservation: fewer index writes than abandon, and the
-        receipt is bounded below the fixed 1 KiB receipt overhead in FIX01.
+        Reuses the close reservation plus the single-peer extra result budget.
+        A stop result can only finalize its already committed stop intent.
         A commit failure retains the intent (UNKNOWN). run_steps remains the
         WS-01 historical dispatch marker; verdict comes from the begin receipt.
         """
@@ -375,18 +437,24 @@ class CommunicationStore:
             result=validate_result(plan,result,pins=pins)
             require(result.classification=='v3' and result.verdict!='ERROR','CM_UNKNOWN','Inconclusive or legacy native result',409)
             require(result.verdict!='STOPPED' or stop_call is not None,'CM_UNKNOWN','Missing explicit stop request',409)
+            reserved_stop=c.execute("SELECT * FROM calls WHERE attempt_id=? AND action='peer-stop'",(attempt_id,)).fetchall()
+            require(len(reserved_stop)==(1 if stop_call is not None else 0),'CM_UNKNOWN','Stop intent not bound to supervisor',409)
             if stop_call is not None:
                 stop_actor,req,key=stop_call
                 require(plan.single_peer is not None and stop_actor==actor and isinstance(req,PeerStop)
                         and req.attempt_id==attempt_id and req.expected_revision==self._run(c,lab,run_id)['revision'],
                         'CM_CONFLICT','Invalid stop binding',409)
-                stop_id=self._call(c,stop_actor,lab,'peer-stop',[run_id,req.model_dump(mode='json')],key)
-                require(stop_id[3] is None,'CM_CONFLICT','Unexpected stop replay',409)
+                stop=reserved_stop[0];h=_key_hash(key)
+                require(stop['actor']==actor and stop['lab']==lab and stop['run_id']==run_id and stop['key_hash']==h
+                        and stop['call_id']==digest(canonical([actor,lab,h]))
+                        and stop['request_hash']==_request_hash('peer-stop',[run_id,req.model_dump(mode='json')])
+                        and not c.execute('SELECT 1 FROM results WHERE call_id=?',(stop['call_id'],)).fetchone(),
+                        'CM_UNKNOWN','Stop reservation mismatch',409)
             self._admit(c,recovery_attempt=attempt_id)
             c.execute("UPDATE attempts SET state='CLOSED' WHERE attempt_id=?",(attempt_id,))
             c.execute("UPDATE runs SET state='CLOSED',revision=revision+1 WHERE run_id=?",(run_id,))
             receipt={'run_id':run_id,'attempt_id':attempt_id,'fence':fence,'revision':self._run(c,lab,run_id)['revision'],'state':'CLOSED','worker_started':True,'verdict':result.verdict,'native_result':result.model_dump(mode='json'),'test_only':True}
             require(len(canonical(receipt))<=1024,'CM_LIMIT','Native receipt exceeds reserved size',429)
             c.execute('INSERT INTO results VALUES(?,?)',(row['call_id'],_json(receipt)))
-            if stop_call is not None:self._save_call(c,stop_id,stop_actor,lab,'peer-stop',run_id,attempt_id,receipt)
+            if stop_call is not None:c.execute('INSERT INTO results VALUES(?,?)',(stop['call_id'],_json(receipt)))
             return receipt

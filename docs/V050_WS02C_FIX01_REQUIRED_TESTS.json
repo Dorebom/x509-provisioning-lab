@@ -1,0 +1,59 @@
+{
+  "schema": "x509lab.v050-ws02c-fix01-test-inventory/v1",
+  "baseline_commit": "9db152290ca26a298a106cbff270414b97b90f6b",
+  "baseline_required": 639,
+  "added_tests": [
+    "test_communication_ws02c_fix01.PeerStopFix.test_buffered_surplus_request_rejected_before_reply",
+    "test_communication_ws02c_fix01.PeerStopFix.test_buffered_surplus_response_rejected",
+    "test_communication_ws02c_fix01.PeerStopFix.test_cross_process_key_conflict_no_worker_effect",
+    "test_communication_ws02c_fix01.PeerStopFix.test_cross_process_reserved_key_wins",
+    "test_communication_ws02c_fix01.PeerStopFix.test_late_surplus_at_tls_shutdown_is_probe_rejection",
+    "test_communication_ws02c_fix01.PeerStopFix.test_natural_completion_after_stop_reservation",
+    "test_communication_ws02c_fix01.PeerStopFix.test_parent_killed_after_stop_commit",
+    "test_communication_ws02c_fix01.PeerStopFix.test_parent_killed_before_stop_commit",
+    "test_communication_ws02c_fix01.PeerStopFix.test_pending_stop_replay_and_second_key",
+    "test_communication_ws02c_fix01.PeerStopFix.test_stop_commit_failure_rolls_back_before_signal",
+    "test_communication_ws02c_fix01.PeerStopFix.test_stop_receipt_at_soft_limit"
+  ],
+  "finding_mapping": {
+    "R2-WS02-006": [
+      "test_communication_ws02c_fix01.PeerStopFix.test_cross_process_key_conflict_no_worker_effect",
+      "test_communication_ws02c_fix01.PeerStopFix.test_cross_process_reserved_key_wins",
+      "test_communication_ws02c_fix01.PeerStopFix.test_natural_completion_after_stop_reservation",
+      "test_communication_ws02c_fix01.PeerStopFix.test_parent_killed_after_stop_commit",
+      "test_communication_ws02c_fix01.PeerStopFix.test_parent_killed_before_stop_commit",
+      "test_communication_ws02c_fix01.PeerStopFix.test_pending_stop_replay_and_second_key",
+      "test_communication_ws02c_fix01.PeerStopFix.test_stop_commit_failure_rolls_back_before_signal",
+      "test_communication_ws02c_fix01.PeerStopFix.test_stop_receipt_at_soft_limit"
+    ],
+    "R2-WS02-007": [
+      "test_communication_ws02c_fix01.PeerStopFix.test_buffered_surplus_request_rejected_before_reply",
+      "test_communication_ws02c_fix01.PeerStopFix.test_buffered_surplus_response_rejected",
+      "test_communication_ws02c_fix01.PeerStopFix.test_late_surplus_at_tls_shutdown_is_probe_rejection"
+    ]
+  },
+  "ct_mapping": {
+    "CT-07": [
+      "test_communication_ws02c_fix01.PeerStopFix.test_parent_killed_after_stop_commit",
+      "test_communication_ws02c_fix01.PeerStopFix.test_parent_killed_before_stop_commit"
+    ],
+    "CT-10": [
+      "test_communication_ws02c_fix01.PeerStopFix.test_stop_receipt_at_soft_limit"
+    ],
+    "CT-15": [
+      "test_communication_ws02c_fix01.PeerStopFix.test_buffered_surplus_request_rejected_before_reply",
+      "test_communication_ws02c_fix01.PeerStopFix.test_buffered_surplus_response_rejected",
+      "test_communication_ws02c_fix01.PeerStopFix.test_late_surplus_at_tls_shutdown_is_probe_rejection"
+    ],
+    "CT-16": [
+      "test_communication_ws02c_fix01.PeerStopFix.test_cross_process_key_conflict_no_worker_effect",
+      "test_communication_ws02c_fix01.PeerStopFix.test_cross_process_reserved_key_wins",
+      "test_communication_ws02c_fix01.PeerStopFix.test_natural_completion_after_stop_reservation",
+      "test_communication_ws02c_fix01.PeerStopFix.test_parent_killed_after_stop_commit",
+      "test_communication_ws02c_fix01.PeerStopFix.test_parent_killed_before_stop_commit",
+      "test_communication_ws02c_fix01.PeerStopFix.test_pending_stop_replay_and_second_key",
+      "test_communication_ws02c_fix01.PeerStopFix.test_stop_commit_failure_rolls_back_before_signal",
+      "test_communication_ws02c_fix01.PeerStopFix.test_stop_receipt_at_soft_limit"
+    ]
+  }
+}

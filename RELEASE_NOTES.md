@@ -222,3 +222,6 @@ Classify confirmed certificate/policy rejection separately from inconclusive wor
 
 ## v0.5.0.dev6 — WS-02C Formal Native TLS acceptance candidate
 Implements the WS-00 v1.1.0 CT-11..17 scope: dual-ended fresh nonce probe, observed Leaf fingerprints, fixed HTTPS GET `/probe` and header/body limits, mutual authorization rendezvous before application data, explicit single-peer internal start/status/stop with local-only observations, role/port/lease and deadline limits. Retains 623 prior mandatory tests and adds 16; all four CI environments and owner approval remain required. See docs/V050_WS02C_ja.md.
+
+## v0.5.0.dev7 — WS-02C-FIX01 (development)
+Durable, atomic single-peer stop intent/key reservation before any worker notification; bound result completion, recovery capacity, preservation of unresolved requests and old receipts. Reject buffered surplus probe data before reply and positively identified excess data at TLS shutdown. Retain 639 required tests and add 11. See docs/V050_WS02C_FIX01_ja.md.

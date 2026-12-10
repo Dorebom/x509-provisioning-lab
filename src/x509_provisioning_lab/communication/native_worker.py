@@ -158,8 +158,12 @@ def _endpoint(raw, context, plan, materials, server, deadline, *, barrier=None, 
     except ssl.SSLError as exc:
         # Only the local verifying server's precise missing-cert reason is
         # proof of that rejection. Peer alerts/EOF/reset are transport errors.
-        code = ('TLS_REJECTED' if server and plan['mode']=='mtls' and phase=='HANDSHAKE'
-                and getattr(exc,'reason',None)=='PEER_DID_NOT_RETURN_A_CERTIFICATE' else 'IO_FAILURE')
+        reason=getattr(exc,'reason',None)
+        if phase=='SHUTDOWN' and reason=='APPLICATION_DATA_AFTER_CLOSE_NOTIFY':
+            code='PROBE_REJECTED'  # positive evidence of excess application data
+        else:
+            code = ('TLS_REJECTED' if server and plan['mode']=='mtls' and phase=='HANDSHAKE'
+                    and reason=='PEER_DID_NOT_RETURN_A_CERTIFICATE' else 'IO_FAILURE')
     except PolicyRejected:
         code = 'POLICY_REJECTED' if phase == 'POLICY' else 'IO_FAILURE'
     except probe.ProbeRejected:

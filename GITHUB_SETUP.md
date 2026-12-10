@@ -28,3 +28,6 @@ Continue `dev/v050-ws02a` from CI-validated commit `71cd833d2521947f9f1948437d19
 
 ## Current development candidate: WS-02C
 Continue `dev/v050-ws02a` from CI-validated WS-02B commit `f037a69cd9b8ed5c9e21f14547afa8e728b4b56d` (tree `4e42b49abf55b6811a3aa94ed084ad8794b89b8c`). Verify the patch SHA-256, use `git apply --index --check`, apply and verify tree, commit and push. Revision `COMMUNICATION_NATIVE_TLS_WS02C`, 639 mandatory IDs (Ubuntu 637 PASS / 2 permitted SKIP; Windows 639 PASS / 0 SKIP), final artifact `x509lab-v0.5.0-ws02c-validated-source`. CI and R2/owner gate remain required; no merge/tag/publication.
+
+## Current development candidate: WS-02C-FIX01
+Continue `dev/v050-ws02a` from CI-validated `9db152290ca26a298a106cbff270414b97b90f6b` (tree `b2dea7fcf0e9724dc565ffdfe9bde24b99841d5a`). Verify patch checksum and applied tree, commit and push. Revision `COMMUNICATION_NATIVE_TLS_WS02C_FIX01`; 650 required IDs (Ubuntu 648 PASS / 2 permitted SKIP; Windows 650 PASS / 0 SKIP). Artifact `x509lab-v0.5.0-ws02c-fix01-validated-source`. No merge/tag/publication before approval.

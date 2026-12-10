@@ -10,8 +10,8 @@ else:
     from ws06_gate import inventory, check_inventory
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
-MIN_TESTS=639
-REVISION='COMMUNICATION_NATIVE_TLS_WS02C'
+MIN_TESTS=650
+REVISION='COMMUNICATION_NATIVE_TLS_WS02C_FIX01'
 JUNCTION_IDS={
     'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
     'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
@@ -127,7 +127,7 @@ def ws02b_required_ids():
     return old|set(ids)
 
 
-def required_ids():
+def ws02c_required_ids():
     old=ws02b_required_ids()
     d=json.loads((ROOT/'docs/V050_WS02C_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
     ids=d['added_tests']; mapping=d['ct_mapping']
@@ -136,11 +136,28 @@ def required_ids():
             and d['baseline_required']==len(old)==623 and d['design_revision']=='1.1.0'
             and type(ids) is list and all(type(s) is str and s for s in ids)
             and len(ids)==len(set(ids))==16 and not old.intersection(ids)
-            and len(old)+len(ids)==MIN_TESTS
+            and len(old)+len(ids)==639
             and set(mapping)=={f'CT-{i:02d}' for i in range(11,18)}|{'CT-07','CT-09','CT-10'}
             and all(type(v) is list and v and set(v)<=set(ids) for v in mapping.values())
             and set().union(*map(set,mapping.values()))==set(ids)):
         raise ValueError('Invalid WS-02C CT traceability or test inventory')
+    return old|set(ids)
+
+
+def required_ids():
+    old=ws02c_required_ids()
+    d=json.loads((ROOT/'docs/V050_WS02C_FIX01_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=d['added_tests']; mapping=d['finding_mapping']
+    if not (d['schema']=='x509lab.v050-ws02c-fix01-test-inventory/v1'
+            and d['baseline_commit']=='9db152290ca26a298a106cbff270414b97b90f6b'
+            and d['baseline_required']==len(old)==639
+            and type(ids) is list and all(type(s) is str and s for s in ids)
+            and len(ids)==len(set(ids))==11 and not old.intersection(ids)
+            and len(old)+len(ids)==MIN_TESTS
+            and set(mapping)=={'R2-WS02-006','R2-WS02-007'}
+            and all(type(v) is list and v and set(v)<=set(ids) for v in mapping.values())
+            and set().union(*map(set,mapping.values()))==set(ids)):
+        raise ValueError('Invalid WS-02C-FIX01 review traceability or inventory')
     return old|set(ids)
 
 

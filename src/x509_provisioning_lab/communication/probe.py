@@ -6,6 +6,7 @@ challenge header; only an exact body match can prove the current exchange.
 """
 import hashlib
 import re
+import ssl
 import time
 
 MAX_HEADER = 8192
@@ -93,18 +94,38 @@ def receive_response(sock,nonce,deadline):
         raise ProbeRejected('nonce mismatch')
 
 
+def reject_buffered_surplus(sock,deadline):
+    """Reject any surplus already available, without waiting for a future
+    record. TLS is a stream: data not yet arrived cannot be ruled out here.
+    Shutdown is the final boundary check. Never drain unbounded data.
+    """
+    budget(sock,deadline)
+    if isinstance(sock,ssl.SSLSocket) and sock.pending():
+        raise ProbeRejected('surplus application data')
+    saved=sock.gettimeout()
+    try:
+        sock.setblocking(False)
+        try:extra=sock.recv(1)
+        except (ssl.SSLWantReadError,BlockingIOError):return
+        if extra:raise ProbeRejected('surplus application data')
+    finally:sock.settimeout(saved)
+
+
 def exchange(sock,protocol,server,nonce,deadline,send):
     if protocol=='tls_echo':
         data=b'x509lab-probe:'+nonce_bytes(nonce)+b'\n'
         if not server:send(sock,data,deadline)
         if recv_exact(sock,len(data),deadline)!=data:raise ProbeRejected('nonce mismatch')
+        reject_buffered_surplus(sock,deadline)
         if server:send(sock,data,deadline)
     elif protocol=='https':
         if server:
             receive_request(sock,nonce,deadline)
+            reject_buffered_surplus(sock,deadline)
             send(sock,response(nonce),deadline)
         else:
             send(sock,request(nonce),deadline)
             receive_response(sock,nonce,deadline)
+            reject_buffered_surplus(sock,deadline)
     else:raise ProbeRejected('protocol not permitted')
     return probe_hash(nonce)

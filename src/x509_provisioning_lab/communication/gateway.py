@@ -176,9 +176,13 @@ class CommunicationGateway:
         with control.lock:
             require(control.intent is not None and control.intent['attempt_id']==req.attempt_id
                     and control.intent['revision']==req.expected_revision,'CM_CONFLICT','Stale peer revision or attempt',409)
-            require(control.result is None,'CM_CONFLICT','Peer already completed; inspect status',409)
+            require(control.result is None and control.error is None and not control.done.is_set(),'CM_CONFLICT','Peer already completed; inspect status',409)
             call=(scope.actor,req,key)
             require(control.stop_call is None or control.stop_call==call,'CM_CONFLICT','Different peer stop already pending',409)
+            # The read above is only a fast replay path, not a claim. The
+            # transaction must win the durable key before notifying Worker.
+            old=s.reserve_peer_stop(scope.actor,lab,run_id,req,key,control.intent['fence'])
+            if old is not None:return old
             control.stop_call=call;control.stop_requested.set()
         require(control.done.wait(65),'CM_UNKNOWN','Peer stop not confirmed',409)
         if control.error:raise control.error

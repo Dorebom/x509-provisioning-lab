@@ -79,3 +79,6 @@ Fixed `communication-repository/native-runtime/slot-0..3` is managed by cooperat
 
 ## v0.5.0 WS-02C candidate
 Single-peer is TEST ONLY, strictly literal IPv4 loopback, one accepted connection, fixed GET `/probe` or echo with a fresh challenge, explicit start/status/stop, 10s idle and 60s worker cap. Only the Lab endpoint is observed; never infer external DUT acceptance. Trusted Python entry only. The external endpoint supplies its own credential; only its public pinned cert is used by the Lab. Windows disposable slot DACL is protected and checked against the current user and SYSTEM, POSIX slot ownership/mode is checked. No plaintext private key, keylog, arbitrary URL/host or public dispatch. Live control requires the owning gateway process; on loss, existing lease recovery and explicit administrative recovery are required. OS/physical storage failure and hostile same-user processes are outside the supported boundary.
+
+## v0.5.0 WS-02C-FIX01 candidate
+Stop idempotency keys are committed before worker notification. Unconfirmed stop effects are UNKNOWN, never implicitly retried. Probe checks reject already available excess application bytes and positively identified data after TLS close-notify. Future-arriving bytes cannot be excluded before a response. The local cooperative-process and OS/storage limitations remain unchanged.

@@ -69,7 +69,7 @@ class NativeResult(Model):
             for x in endpoints:
                 if ((x.outcome == 'TLS_REJECTED' and (x.phase != 'HANDSHAKE' or x.version is not None))
                         or (x.outcome == 'POLICY_REJECTED' and x.phase != 'POLICY')
-                        or (x.outcome == 'PROBE_REJECTED' and x.phase != 'APPLICATION')
+                        or (x.outcome == 'PROBE_REJECTED' and x.phase not in ('APPLICATION','SHUTDOWN'))
                         or (x.phase == 'CONNECT' and x.version is not None)
                         or (x.phase in ('POLICY','APPLICATION','SHUTDOWN','COMPLETE') and x.version != 'TLSv'+self.tls_version)):
                     raise ValueError('invalid observation phase')
