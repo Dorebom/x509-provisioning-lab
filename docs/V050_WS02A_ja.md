@@ -23,3 +23,6 @@ TEST ONLY / 開発候補。WS-01はCI run 48424919086、固定commit 98eebac488b
 ## CI
 
 従来598 ID + 12 ID = 610必須。許容SKIPは従来LinuxのWindows Junction 2件のみ。4環境の旧5世代互換・16実リンク・Canonical ZIP再現性を維持。revision `COMMUNICATION_NATIVE_TLS_WS02A`。最終Artifact `x509lab-v0.5.0-ws02a-validated-source` は候補の証跡でありWS-02完了承認ではない。
+
+## 後続候補
+R2指摘対応は [WS-02B](V050_WS02B_ja.md)。本書はdev4時点の履歴であり、WS-02完了承認ではない。

@@ -1,5 +1,6 @@
 """Trusted internal communication commands; public transport remains read-only."""
 import ssl
+from contextlib import ExitStack
 from ..v2.errors import LabError,require
 from ..v2 import pki
 from ..v2.service import cert_from
@@ -8,6 +9,7 @@ from .models import Plan,Start,Abandon
 from .store import CommunicationStore,Limits
 from .source import resolve
 from .native import run_native
+from .native_runtime import recover_idle, claim
 from .store import LOCK_NAME
 from ..lifecycle.store import _initialization_lock
 
@@ -19,8 +21,11 @@ class CommunicationGateway:
         require(isinstance(self.limits,Limits),'INVALID_COMMUNICATION_CONFIG','Expected communication limits')
         self._store=None
         if enabled:
-            try:self._store=CommunicationStore(normal.store.base.parent,self.limits)
-            except (LabError,OSError):pass
+            try:
+                self._store=CommunicationStore(normal.store.base.parent,self.limits)
+                with _initialization_lock(self._store.artifacts,lock_name=LOCK_NAME):
+                    recover_idle(self._store.base,validate_owner=self._store.validate_native_owner)
+            except (LabError,OSError):self._store=None
     def _access(self,scope,lab,*,lookup=False,private=False,admin=False):
         require(isinstance(scope,CommunicationScope),'FORBIDDEN','Trusted communication scope required',403)
         scope.require_access(self.enabled,lab,lookup=lookup,private=private,admin=admin)
@@ -67,30 +72,32 @@ class CommunicationGateway:
         return m
     def abandon(self,scope,lab,run_id,req,key):
         s=self._access(scope,lab,lookup=True,admin=True);require(isinstance(req,Abandon),'INVALID_REQUEST','Expected Abandon',422);req=Abandon.model_validate(req)
-        # Cooperating supervisors hold the same OS lock while a worker runs.
-        # After supervisor loss, explicit offline quiescence remains required.
         with _initialization_lock(s.artifacts,lock_name=LOCK_NAME):
+            old=s.replay(scope.actor,lab,'abandon',[run_id,req.model_dump(mode='json')],key)
+            if old is not None:return old
+            status=s.status(lab,run_id)
+            if status['state']=='UNKNOWN' and status['attempt']:
+                recover_idle(s.base,target=(lab,run_id,status['attempt']['attempt_id']),validate_owner=s.validate_native_owner)
             return s.abandon(scope.actor,lab,run_id,req,key)
 
     def execute_native(self,scope,lab,run_id,req,key):
-        """Internal only. Intent -> audited encrypted material -> isolated TLS -> receipt.
-
-        No public dispatch endpoint, arbitrary network endpoint, or auto-retry.
-        Serialize actual workers and administrative abandon on this repository
-        for this first implementation; database active limits remain intact.
+        """Internal only. Coordinate assignment briefly; execute under slot
+        owner lease, allowing different Labs to proceed concurrently. A stale
+        or live worker cannot be abandoned/reused without quiescence proof.
         """
         s=self._access(scope,lab,lookup=True,private=True)
         require(isinstance(req,Start),'INVALID_REQUEST','Expected Start',422);req=Start.model_validate(req)
-        with _initialization_lock(s.artifacts,lock_name=LOCK_NAME):
-            old=s.replay(scope.actor,lab,'begin',[run_id,req.model_dump(mode='json')],key)
-            if old is not None:return old
-            # Reject already revoked normal sources before dispatch (not a
-            # substitute for CRL/OCSP verification or a virtual clock).
-            pins=s.status(lab,run_id)['source_refs']
-            for pin in pins.values():
-                require(not pin.get('revoked_at') and not pin.get('issuer_revoked_at') and not pin.get('root',{}).get('revoked_at'),'CM_NOT_APPLICABLE','Revoked normal source',409)
-            plan,_=s.plan(lab,run_id)
-            intent=self.begin_intent(scope,lab,run_id,req,key)
+        with ExitStack() as lifetime:
+            with _initialization_lock(s.artifacts,lock_name=LOCK_NAME):
+                old=s.replay(scope.actor,lab,'begin',[run_id,req.model_dump(mode='json')],key)
+                if old is not None:return old
+                pins=s.status(lab,run_id)['source_refs']
+                for pin in pins.values():
+                    require(not pin.get('revoked_at') and not pin.get('issuer_revoked_at') and not pin.get('root',{}).get('revoked_at'),'CM_NOT_APPLICABLE','Revoked normal source',409)
+                plan,_=s.plan(lab,run_id)
+                intent=self.begin_intent(scope,lab,run_id,req,key)
+                slot=claim(s.base,lab,run_id,intent,lifetime,validate_owner=s.validate_native_owner)
             material=self.acquire_material(scope,lab,run_id,intent['attempt_id'],intent['fence'])
-            result=run_native(plan,material,self.normal.secrets.leaf)
+            result=run_native(plan,material,self.normal.secrets.leaf,slot=slot)
+            require(result.verdict!='ERROR','CM_UNKNOWN',f'Test execution inconclusive: client={result.client.phase}/{result.client.outcome}, server={result.server.phase}/{result.server.outcome}; explicit recovery required',409)
             return s.complete_native(scope.actor,lab,run_id,intent['attempt_id'],intent['fence'],result)

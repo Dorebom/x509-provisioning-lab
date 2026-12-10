@@ -10,8 +10,8 @@ else:
     from ws06_gate import inventory, check_inventory
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='288c647fd2d38430b8be2d3677a22bfe2ec7cbc2'
-MIN_TESTS=610
-REVISION='COMMUNICATION_NATIVE_TLS_WS02A'
+MIN_TESTS=623
+REVISION='COMMUNICATION_NATIVE_TLS_WS02B'
 JUNCTION_IDS={
     'test_fault_store.FaultStoreTests.test_windows_fault_junction_reserved',
     'test_hardening.Hardening.test_H12_real_windows_junction_rejected',
@@ -101,7 +101,7 @@ def ci01_required_ids():
     return old|set(ids)
 
 
-def required_ids():
+def ws02a_required_ids():
     old=ci01_required_ids()
     d=json.loads((ROOT/'docs/V050_WS02A_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
     ids=d['added_tests']
@@ -109,8 +109,21 @@ def required_ids():
             and d['baseline_commit']=='98eebac488b86d114ac89e1cc3f5f14b2c308fc0'
             and d['baseline_required']==len(old)==598 and type(ids) is list
             and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==12
-            and not old.intersection(ids) and len(old)+len(ids)==MIN_TESTS):
+            and not old.intersection(ids) and len(old)+len(ids)==610):
         raise ValueError('Invalid WS-02A native TLS inventory')
+    return old|set(ids)
+
+
+def required_ids():
+    old=ws02a_required_ids()
+    d=json.loads((ROOT/'docs/V050_WS02B_REQUIRED_TESTS.json').read_text(encoding='utf-8'))
+    ids=d['added_tests']
+    if not (d['schema']=='x509lab.v050-ws02b-test-inventory/v1'
+            and d['baseline_commit']=='71cd833d2521947f9f1948437d1934c156beb552'
+            and d['baseline_required']==len(old)==610 and type(ids) is list
+            and all(type(s) is str and s for s in ids) and len(ids)==len(set(ids))==13
+            and not old.intersection(ids) and len(old)+len(ids)==MIN_TESTS):
+        raise ValueError('Invalid WS-02B safety inventory')
     return old|set(ids)
 
 

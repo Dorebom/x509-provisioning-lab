@@ -22,3 +22,6 @@ Use dev/v050-ws01 at the fixed FIX01 commit 586b075f1ac365e1714de6a0e4bac2bb3754
 
 ## Current development candidate: WS-02A
 Branch dev/v050-ws02a from owner-approved WS-01 commit 98eebac488b86d114ac89e1cc3f5f14b2c308fc0. Apply only the matching patch. Revision COMMUNICATION_NATIVE_TLS_WS02A, 610 mandatory IDs, final artifact x509lab-v0.5.0-ws02a-validated-source. Candidate only; original WS-02 ticket reconciliation and R2/owner approval remain pending.
+
+## Current development candidate: WS-02B
+Continue `dev/v050-ws02a` from CI-validated commit `71cd833d2521947f9f1948437d1934c156beb552` (tree `8b96d0578419ed8c2a4a243ec9188e749a475101`). Apply the matching patch with `git apply --index --check` before applying, verify the provided new tree, commit and push. Revision `COMMUNICATION_NATIVE_TLS_WS02B`, 623 mandatory IDs (Ubuntu 621 PASS/2 permitted SKIP; Windows 623 PASS/0 SKIP), final artifact `x509lab-v0.5.0-ws02b-validated-source`. WS-02 owner approval remains HOLD; no merge/tag/publication.

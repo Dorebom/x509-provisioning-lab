@@ -1,0 +1,20 @@
+{
+  "schema": "x509lab.v050-ws02b-test-inventory/v1",
+  "baseline_commit": "71cd833d2521947f9f1948437d1934c156beb552",
+  "baseline_required": 610,
+  "added_tests": [
+    "test_communication_ws02b.WS02B.test_four_attempts_complete_at_soft_limit",
+    "test_communication_ws02b.WS02B.test_four_real_workers_overlap_and_quotas",
+    "test_communication_ws02b.WS02B.test_internal_fault_is_unknown_not_closed_fail",
+    "test_communication_ws02b.WS02B.test_legacy_receipt_is_readable_but_not_reclassified",
+    "test_communication_ws02b.WS02B.test_oversize_raw_input_rejected_before_encoding",
+    "test_communication_ws02b.WS02B.test_owner_binding_corruption_blocks_recovery",
+    "test_communication_ws02b.WS02B.test_pre_certificate_eof_is_not_certificate_rejection",
+    "test_communication_ws02b.WS02B.test_real_parent_and_worker_loss_reaps_on_restart",
+    "test_communication_ws02b.WS02B.test_real_parent_death_reaps_on_restart",
+    "test_communication_ws02b.WS02B.test_recovery_refuses_hardlink_and_unknown_member",
+    "test_communication_ws02b.WS02B.test_result_oracle_rejects_ambiguous_and_legacy_new_receipt",
+    "test_communication_ws02b.WS02B.test_stale_nonce_cannot_read_payload_or_connect",
+    "test_communication_ws02b.WS02B.test_stdout_overflow_is_bounded_and_reaped"
+  ]
+}

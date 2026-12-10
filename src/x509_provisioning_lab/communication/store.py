@@ -13,6 +13,7 @@ from ..v2.pki import now, iso
 from ..lifecycle.store import _initialization_lock, _regular, _key_hash, RESERVED
 from .models import Plan, Start, Abandon
 from .native import NativeResult, validate_result
+from .native_runtime import RUNTIME_NAME
 from . import SCHEMA
 
 REPOSITORY_NAME='communication-repository'
@@ -127,7 +128,9 @@ class CommunicationStore:
         except (OSError,sqlite3.Error,LabError) as exc:raise _fail(exc) from exc
     def _layout(self):
         check_path(self.base)
-        require(self.base.is_dir() and {p.name for p in self.base.iterdir()}<=MEMBERS,'CM_NOT_READY','Unexpected communication repository layout',503)
+        require(self.base.is_dir() and {p.name for p in self.base.iterdir()}<=MEMBERS|{RUNTIME_NAME},'CM_NOT_READY','Unexpected communication repository layout',503)
+        runtime=check_path(self.base/RUNTIME_NAME)
+        require(not runtime.exists() or runtime.is_dir(),'CM_NOT_READY','Invalid native runtime directory',503)
         _regular(self.db)
         for s in ('-journal','-wal','-shm'):_regular(Path(str(self.db)+s),optional=True)
     @contextmanager
@@ -230,10 +233,19 @@ class CommunicationStore:
                     result=NativeResult.model_validate(receipt['native_result'])
                     require(row['state']=='CLOSED' and row['actor']==row['attempt_actor'] and receipt['run_id']==row['run_id'] and receipt['attempt_id']==row['attempt_id'] and receipt['fence']==row['fence'] and receipt['state']=='CLOSED' and receipt['worker_started'] is True and receipt['verdict']==result.verdict,'CM_NOT_READY','Invalid native receipt binding',503)
                     validate_result(Plan.model_validate_json(row['plan']),result)
+                    require(result.verdict!='ERROR','CM_NOT_READY','Inconclusive native receipt',503)
                     require(c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='KEY_USE'",(row['attempt_id'],)).fetchone() is not None and not c.execute("SELECT 1 FROM events WHERE attempt_id=? AND kind='ABANDONED'",(row['attempt_id'],)).fetchone(),'CM_NOT_READY','Invalid native receipt audit',503)
                 except (KeyError,TypeError,ValueError,LabError) as exc:
                     raise LabError('CM_NOT_READY','Invalid native receipt; preserve for inspection',503) from exc
         return {'status':'OK','schema':SCHEMA,'stage':'WS01','network_enabled':False,'test_only':True}
+    def validate_native_owner(self,record):
+        """Lease metadata must bind to a real immutable attempt/fence in this DB.
+        Never infer that a live worker belongs to another Lab from bad metadata.
+        """
+        with self.transaction() as c:
+            require(c.execute("SELECT 1 FROM attempts WHERE attempt_id=? AND run_id=? AND lab=? AND fence=?",
+                              (record['attempt_id'],record['run_id'],record['lab'],record['fence'])).fetchone() is not None,
+                    'CM_NOT_READY','Native owner record does not match durable attempt',503)
     def _run(self,c,lab,run_id):
         return _safe_row(c.execute('SELECT * FROM runs WHERE lab=? AND run_id=?',(lab,run_id)).fetchone())
     def _view(self,c,lab,run_id):
@@ -247,7 +259,7 @@ class CommunicationStore:
             receipt=c.execute("SELECT r.response FROM calls c JOIN results r USING(call_id) WHERE c.attempt_id=? AND c.action='begin'",(a['attempt_id'],)).fetchone()
             if receipt:
                 native=NativeResult.model_validate(json.loads(receipt[0])['native_result'])
-                result.update(verdict=native.verdict,worker_started=True,native_result=native.model_dump(mode='json'))
+                result.update(verdict=native.verdict,worker_started=True,native_result=json.loads(receipt[0])['native_result'])
         return result
     def status(self,lab,run_id):
         with self.transaction() as c:return self._view(c,lab,run_id)
@@ -354,6 +366,7 @@ class CommunicationStore:
             row=_safe_row(c.execute("SELECT call_id FROM calls WHERE attempt_id=? AND action='begin'",(attempt_id,)).fetchone())
             plan=c.execute('SELECT p.plan FROM recipes p JOIN runs r USING(recipe_id) WHERE r.run_id=?',(run_id,)).fetchone()[0]
             result=validate_result(Plan.model_validate_json(plan),result)
+            require(result.classification=='v2' and result.verdict!='ERROR','CM_UNKNOWN','Inconclusive or legacy native result',409)
             self._admit(c,recovery_attempt=attempt_id)
             c.execute("UPDATE attempts SET state='CLOSED' WHERE attempt_id=?",(attempt_id,))
             c.execute("UPDATE runs SET state='CLOSED',revision=revision+1 WHERE run_id=?",(run_id,))

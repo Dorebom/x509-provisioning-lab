@@ -216,3 +216,6 @@ Handle the last-link unlink race in optional SQLite sidecars for Fault, Lifecycl
 
 ## v0.5.0.dev4 — WS-02A (development candidate)
 Owner-approved WS-01 baseline; isolated internal loopback TLS/mTLS worker, TLS 1.2/1.3, fixed echo/HTTPS, audited durable result. Existing 598 IDs retained; 12 added. WS-02 not closed. See docs/V050_WS02A_ja.md.
+
+## v0.5.0.dev5 — WS-02B Native TLS Safety (development)
+Classify confirmed certificate/policy rejection separately from inconclusive worker errors and generic I/O failures. Add durable, bounded worker slots with independent supervisor/worker leases and nonce binding, framed parent-liveness pipe, bounded output capture, restart cleanup and up to four concurrent Labs. Retain 610 prior IDs and add 13. WS-02 remains open pending detailed design reconciliation, matrix CI, R2 review and owner approval. See docs/V050_WS02B_ja.md.

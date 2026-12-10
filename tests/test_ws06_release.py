@@ -145,7 +145,7 @@ class ReleaseTests(unittest.TestCase):
             directory.mkdir()
             shutil.copyfile(generated / matrix.ARCHIVE, directory / matrix.ARCHIVE)
             shutil.copyfile(generated / matrix.RECEIPT, directory / matrix.RECEIPT)
-            r = {'work_package': 'WS-02A', 'revision': matrix.REVISION, 'source_commit': FIXTURE_COMMIT, 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
+            r = {'work_package': 'WS-02B', 'revision': matrix.REVISION, 'source_commit': FIXTURE_COMMIT, 'status': 'PASS', 'errors': [], 'require_real_symlinks': True,
                  'python': py + '.1', 'platform': 'Windows-11' if os.startswith('windows') else 'Linux-test',
                  'tests': {'total': matrix.MIN_TESTS, 'skipped': [] if os.startswith('windows') else sorted(matrix.JUNCTIONS)},
                  'link_checks': dict.fromkeys(matrix.LINKS, 'file_symlink'),
@@ -212,7 +212,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = pkg.package(Path(d))
             self.assertEqual(r['archive'], matrix.ARCHIVE)
-            self.assertEqual(r['work_package'], 'WS02A_NATIVE_TLS_INTERNAL')
+            self.assertEqual(r['work_package'], 'WS02B_NATIVE_TLS_SAFETY')
             self.assertEqual(r['review_status'], 'DEVELOPMENT_BUILD')
             self.assertEqual(r['usage'], 'TEST_ONLY')
             self.assertEqual(json.loads((Path(d) / matrix.RECEIPT).read_text(encoding='utf-8'))['archive_sha256'], r['archive_sha256'])

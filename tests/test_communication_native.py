@@ -104,33 +104,35 @@ class NativeTLS(unittest.TestCase):
         self.assertIsNone(self.g.status(self.f.scope,'lab',run['run_id'])['attempt'])
 
     def test_worker_exit_failure_no_receipt(self):
-        import subprocess
-        real=subprocess.run
+        from x509_provisioning_lab.communication import native
+        real=native._bounded_process
         # Force a real child timeout during encrypted-material preparation.
         # The supervisor must kill/reap and remove the work directory even
         # though the worker left a file behind. Shorter timeout in this test.
         harness="""import sys,json,base64,time,pathlib
-p=json.loads(sys.stdin.buffer.read());d=pathlib.Path(sys.argv[1]);(d/'server.encrypted').write_bytes(base64.b64decode(p['material']['server']['leaf.key.pem']));time.sleep(30)
+import struct
+p=json.loads(sys.stdin.buffer.read(struct.unpack('!I',sys.stdin.buffer.read(4))[0]));d=pathlib.Path(sys.argv[1]);(d/'server.encrypted').write_bytes(base64.b64decode(p['material']['server']['leaf.key.pem']));time.sleep(30)
 """
         paths=[]
         def invoke(args,**kwargs):
             paths.append(Path(args[3]));kwargs['timeout']=3
             try:
                 return real([args[0],'-I','-c',harness,args[3]],**kwargs)
-            except subprocess.TimeoutExpired:
+            except LabError as exc:
+                self.assertEqual(exc.code,'CM_UNKNOWN')
                 self.assertTrue((paths[-1]/'server.encrypted').is_file())
                 raise
         run=self.create()
-        with patch('x509_provisioning_lab.communication.native.subprocess.run',side_effect=invoke):
+        with patch('x509_provisioning_lab.communication.native._bounded_process',side_effect=invoke):
             self.f.fail('CM_UNKNOWN',self.execute,run)
-        self.assertEqual(len(paths),1);self.assertFalse(paths[0].exists())
+        self.assertEqual(len(paths),1);self.assertFalse((paths[0]/'server.encrypted').exists())
         self.assertEqual(self.g.status(self.f.scope,'lab',run['run_id'])['state'],'UNKNOWN')
 
     def test_real_worker_crash_after_handshake(self):
         # Test harness only: replace the worker entry point with a wrapper
         # that terminates the actual TLS process at the post-handshake boundary.
-        import subprocess
-        real=subprocess.run
+        from x509_provisioning_lab.communication import native
+        real=native._bounded_process
         harness="""import importlib.util,json,os,sys
 spec=importlib.util.spec_from_file_location('worker',sys.argv[1]);w=importlib.util.module_from_spec(spec);spec.loader.exec_module(w)
 original=w._peer
@@ -138,14 +140,14 @@ def crash(sock,identity,material,server_peer):
     original(sock,identity,material,server_peer)
     if not server_peer:os._exit(17)
 w._peer=crash
-w.run(json.loads(sys.stdin.buffer.read()),__import__('pathlib').Path(sys.argv[2]))
+w.run(w.read_payload(),__import__('pathlib').Path(sys.argv[2]))
 """
         def invoke(args,**kwargs):
             result=real([args[0],'-I','-c',harness,args[2],args[3]],**kwargs)
             self.assertEqual(result.returncode,17)
             return result
         run=self.create()
-        with patch('x509_provisioning_lab.communication.native.subprocess.run',side_effect=invoke):
+        with patch('x509_provisioning_lab.communication.native._bounded_process',side_effect=invoke):
             self.f.fail('CM_UNKNOWN',self.execute,run)
         self.assertEqual(self.g.status(self.f.scope,'lab',run['run_id'])['state'],'UNKNOWN')
         self.f.fail('CM_UNKNOWN',self.execute,run)
@@ -182,6 +184,6 @@ w.run(json.loads(sys.stdin.buffer.read()),__import__('pathlib').Path(sys.argv[2]
     def test_worker_result_malformed_or_inconsistent(self):
         from subprocess import CompletedProcess
         run=self.create()
-        with patch('x509_provisioning_lab.communication.native.subprocess.run',return_value=CompletedProcess([],0,b'{"verdict":"PASS"}')):
+        with patch('x509_provisioning_lab.communication.native._bounded_process',return_value=CompletedProcess([],0,b'{"verdict":"PASS"}')):
             self.f.fail('CM_UNKNOWN',self.execute,run)
         self.assertEqual(self.g.status(self.f.scope,'lab',run['run_id'])['state'],'UNKNOWN')

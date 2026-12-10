@@ -73,3 +73,6 @@ A regular non-reparse optional sidecar observed with zero links is re-checked wi
 
 ## v0.5.0 WS-02A internal native candidate
 Loopback-only test worker, no public dispatch. Only encrypted disposable Leaf material, no CA keys. Explicit trust, peer policy, bounded worker/socket deadlines and shutdown. Do not declare offline quiescence until worker exit and temporary material have been inspected after supervisor loss. See docs/V050_WS02A_ja.md for limitations.
+
+## v0.5.0 WS-02B
+Fixed `communication-repository/native-runtime/slot-0..3` is managed by cooperative local supervisors and workers. Never delete, replace or manually reuse live leases. No PID-only termination. Cleanup requires both leases, checked ownership metadata and the exact allowed file names; an UNKNOWN attempt is not automatically closed. A v2 native FAIL is a confirmed certificate/policy rejection, not a scenario verdict; legacy observations are historical only. EOF/watchdog and bounded pipes are not OS sandboxing or a hard CPU/RSS guarantee. Hard OS hangs, untrusted local users, mixed-version access, disk exhaustion and physical secure erasure remain outside the supported boundary. See docs/V050_WS02B_ja.md.

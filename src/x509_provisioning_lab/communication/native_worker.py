@@ -12,6 +12,7 @@ import socket
 import ssl
 import sys
 import threading
+import struct
 import time
 
 MAX_INPUT = 24 * 1024 * 1024
@@ -141,10 +142,14 @@ def _endpoint(raw, context, plan, materials, server, deadline):
             with tls.unwrap():
                 pass
         return {'phase':'COMPLETE','outcome':'OK','version':negotiated}
+    except ssl.SSLCertVerificationError:
+        code = 'TLS_REJECTED' if phase == 'HANDSHAKE' else 'INTERNAL_ERROR'
     except ssl.SSLError:
-        code = 'TLS_REJECTED' if phase == 'HANDSHAKE' else 'IO_FAILURE'
+        # EOF, reset, protocol alert or generic SSL failure is not evidence
+        # of certificate verification rejection by this endpoint.
+        code = 'IO_FAILURE'
     except PolicyRejected:
-        code = 'POLICY_REJECTED' if phase in ('HANDSHAKE','POLICY') else 'IO_FAILURE'
+        code = 'POLICY_REJECTED' if phase == 'POLICY' else 'IO_FAILURE'
     except TimeoutError:
         code = 'TIMEOUT'
     except (OSError, EOFError):
@@ -161,7 +166,7 @@ def run(payload, directory):
     server = _context(True, plan['tls_version'], material.get('server_trust'), material['server'], password, directory)
     client = _context(False, plan['tls_version'], material['client_trust'], material.get('client'), password, directory)
     del password
-    if any(directory.iterdir()):
+    if any((directory/n).exists() for n in ('client.chain','client.encrypted','server.chain','server.encrypted')):
         raise RuntimeError('temporary cleanup incomplete')
     outcomes = {}
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
@@ -178,8 +183,10 @@ def run(payload, directory):
                     outcomes['server'] = _endpoint(conn, server, plan, material, True, deadline)
             except TimeoutError:
                 outcomes['server'] = {'phase':'CONNECT','outcome':'TIMEOUT','version':None}
-            except Exception:
+            except OSError:
                 outcomes['server'] = {'phase':'CONNECT','outcome':'IO_FAILURE','version':None}
+            except Exception:
+                outcomes['server'] = {'phase':'CONNECT','outcome':'INTERNAL_ERROR','version':None}
         thread = threading.Thread(target=serve, daemon=True)
         thread.start()
         try:
@@ -195,25 +202,68 @@ def run(payload, directory):
         if thread.is_alive():
             # Supervisor handles the unknown result after process exit.
             raise TimeoutError('server not quiescent')
+    codes = {x['outcome'] for x in outcomes.values()}
+    verdict = 'PASS' if codes == {'OK'} else ('FAIL' if codes & {'TLS_REJECTED','POLICY_REJECTED'} and not codes & {'INTERNAL_ERROR','TIMEOUT'} else 'ERROR')
     return {'mode':plan['mode'],'protocol':plan['protocol'],'tls_version':plan['tls_version'], **outcomes,
-            'verdict':'PASS' if all(x['outcome']=='OK' for x in outcomes.values()) else 'FAIL'}
+             'classification':'v2','verdict':verdict}
+
+
+def read_payload():
+    header = sys.stdin.buffer.read(4)
+    if len(header) != 4:
+        raise EOFError('missing frame')
+    size = struct.unpack('!I', header)[0]
+    if not 0 < size <= MAX_INPUT:
+        raise ValueError('input size')
+    data = sys.stdin.buffer.read(size)
+    if len(data) != size:
+        raise EOFError('truncated frame')
+    return json.loads(data)
+
+
+def watch_parent():
+    # stdin remains open while the supervisor lives. EOF (or unexpected data)
+    # invalidates the worker independently of any network or Python exception.
+    try:
+        sys.stdin.buffer.read(1)
+    finally:
+        os._exit(2)
+
+
+def watchdog():
+    threading.Event().wait(12)
+    os._exit(2)
 
 
 def main():
     try:
+        threading.Thread(target=watchdog,daemon=True).start()
         if os.name == 'posix':
             import resource
             resource.setrlimit(resource.RLIMIT_CORE, (0,0))
         os.environ.pop('SSLKEYLOGFILE', None)
-        data = sys.stdin.buffer.read(MAX_INPUT+1)
-        if len(data) > MAX_INPUT or len(sys.argv) != 2:
+        if len(sys.argv) != 3:
             return 2
-        result = run(json.loads(data), Path(sys.argv[1]))
-        sys.stdout.write(json.dumps(result, separators=(',',':'))+'\n')
-        return 0
+        # -I ignores external PYTHONPATH. Use the trusted installed/source
+        # package adjacent to this entry point, not cwd or an input path.
+        sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+        from x509_provisioning_lab.communication.native_runtime import lease, owner
+        from x509_provisioning_lab.v2.store import check_path
+        directory=check_path(Path(sys.argv[1]))
+        with lease(directory,'worker.lock') as locked:
+            record=owner(directory)
+            if not locked or not record or record['nonce'] != sys.argv[2]:
+                return 2
+            payload=read_payload()
+            threading.Thread(target=watch_parent,daemon=True).start()
+            result=run(payload,directory)
+            sys.stdout.write(json.dumps(result,separators=(',',':'))+'\n')
+            sys.stdout.flush()
+        # Do not let Python finalization wait on the stdin watcher.
+        os._exit(0)
     except BaseException:
-        # No secret, exception string, or traceback on stdout/stderr.
         return 2
 
 if __name__ == '__main__':
-    sys.exit(main())
+    # The watchdog may hold the buffered stdin lock. Always exit directly.
+    os._exit(main())
